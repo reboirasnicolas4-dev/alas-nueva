@@ -1,6 +1,6 @@
 import { h, toast, MESES, TOMAS } from "../ui.js";
 import * as store from "../data/store.js";
-import { hoy0, iso, parse, porIngreso, calcular, addM } from "../logic/fechas.js";
+import { hoy0, iso, parse, porIngreso, calcular, addM, mesesDe } from "../logic/fechas.js";
 
 let mesSel = null;
 const mesDe = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
@@ -17,7 +17,7 @@ let grupo = "Privado";
 function quienesPagan(m) {
   const [y, mm] = m.split("-").map(Number), r = store.ajustes();
   return internosDelMes(m).filter(i => {
-    const c = diaCobro(i, y, mm), fin = addM(parse(i.ingreso), r.mesesTratamiento || 9);
+    const c = diaCobro(i, y, mm), fin = addM(parse(i.ingreso), mesesDe(i, r));
     if (parse(i.ingreso) > c || c >= fin) return false;
     if (i.estado === "activo") return true;
     return !!store.buscar("mensualidad", m + "|" + i.id); // ya se fue: solo si quedó anotado que pagó

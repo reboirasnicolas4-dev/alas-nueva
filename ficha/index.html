@@ -793,7 +793,9 @@ setInterval(()=>{if(document.visibilityState==="visible")fsEscuchar()},20000);
 setTimeout(fsEscuchar,500);
 cargar();
 { let A=null; try{ A=JSON.parse(sessionStorage.getItem("alas2-ficha-abrir")||"null"); sessionStorage.removeItem("alas2-ficha-abrir"); }catch(e){}
-  setTimeout(()=>{ if(A&&A.nueva) nuevaFicha(); else if(A&&(A.ced||A.nom)) abrirPorCedula(A.ced||"",A.nom||""); else render(); },0); }
+  setTimeout(async()=>{ if(A&&A.nueva) nuevaFicha();
+    else if(A&&A.fid){ try{ const f=(await leerFichas()).find(x=>x.id===A.fid); if(f){ abrirGuardada(f); return; } }catch(e){} abrirPorCedula(A.ced||"",A.nom||""); }
+    else if(A&&(A.ced||A.nom)) abrirPorCedula(A.ced||"",A.nom||""); else render(); },0); }
 
 
 

@@ -67,7 +67,7 @@ export const numSalida = (ing, s, r = DEFAULT_REGLAS) => Math.max(1, fullM(ing, 
 /** Interno: { ingreso, salio?, vuelve?, salioConf?, noSalio? } (fechas ISO).
  *  Devuelve los mismos datos que la columna de la app actual. */
 export function calcular(it, hoy, r = DEFAULT_REGLAS) {
-  const ing = parse(it.ingreso), fin = addM(ing, r.mesesTratamiento);
+  const ing = parse(it.ingreso), fin = addM(ing, mesesDe(it, r));
   const skip = it.noSalio ? +parse(it.noSalio) : null;
   const man = it.salio && it.vuelve ? { n: numSalida(ing, parse(it.salio), r), d: parse(it.salio), v: parse(it.vuelve), man: true, conf: !!it.salioConf && it.salioConf === it.salio } : null;
   const evs = planSalidas(ing, fin, r).filter(p => +p.d !== skip && !(man && man.n === p.n)).map(p => ({ n: p.n, d: p.d, v: p.v }));
@@ -89,6 +89,9 @@ export function calcular(it, hoy, r = DEFAULT_REGLAS) {
     saleHoyPendiente: !!sal && +sal.d === +hoy && !sal.conf
   };
 }
+
+/** Meses de tratamiento de este interno: los que decidió el equipo (reingresos) o los de siempre */
+export const mesesDe = (it, r = DEFAULT_REGLAS) => Number(it && it.mesesTrat) > 0 ? Number(it.mesesTrat) : r.mesesTratamiento;
 
 export const estaAfuera = (it, f, r = DEFAULT_REGLAS) => {
   const c = calcular(it, f, r); return !!c.afuera;

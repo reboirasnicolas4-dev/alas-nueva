@@ -148,12 +148,12 @@ function apariencia(cont) {
  *  abrirFicha()               → inicio de la ficha (fichas guardadas y sin terminar)
  *  abrirFicha(ced, nom)       → la ficha de ese interno (o una nueva con nombre y cédula puestos)
  *  abrirFicha("", "", true)   → ficha nueva en blanco: al guardarla se crea el interno */
-export function abrirFicha(ced, nom, nueva) {
+export function abrirFicha(ced, nom, nueva, fid) {
   try {
     sessionStorage.setItem("alas2-ficha-modo", store.enModo());
     sessionStorage.setItem("alas2-ficha-desde", location.hash || "");
     if (nueva) sessionStorage.setItem("alas2-ficha-abrir", JSON.stringify({ nueva: true }));
-    else if (ced || nom) sessionStorage.setItem("alas2-ficha-abrir", JSON.stringify({ ced: ced || "", nom: nom || "" }));
+    else if (ced || nom || fid) sessionStorage.setItem("alas2-ficha-abrir", JSON.stringify({ ced: ced || "", nom: nom || "", fid: fid || "" }));
     if (store.enModo() === "prueba") sessionStorage.setItem("alas-v2-modo", "prueba");
   } catch (e) {}
   location.href = "ficha/";

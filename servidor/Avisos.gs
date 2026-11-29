@@ -44,7 +44,7 @@ const ADD_D = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
 function addM_(d, n) { const t = new Date(d.getFullYear(), d.getMonth() + n, 1), last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate(); return new Date(t.getFullYear(), t.getMonth(), Math.min(d.getDate(), last)); }
 function fullM_(a, b) { let m = (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth(); if (addM_(a, m) > b) m--; return m; }
 function salidas_(it, r) {
-  const ing = P_(it.ingreso), fin = addM_(ing, r.mesesTratamiento), skip = it.noSalio ? +P_(it.noSalio) : null;
+  const ing = P_(it.ingreso), fin = addM_(ing, Number(it.mesesTrat) > 0 ? Number(it.mesesTrat) : r.mesesTratamiento), skip = it.noSalio ? +P_(it.noSalio) : null;
   const man = it.salio && it.vuelve ? { n: Math.max(1, fullM_(ing, ADD_D(P_(it.salio), 15)) - r.mesesPrimeraSalida + 1), d: P_(it.salio), v: P_(it.vuelve) } : null;
   const evs = [];
   for (let n = 1; n < 40; n++) {

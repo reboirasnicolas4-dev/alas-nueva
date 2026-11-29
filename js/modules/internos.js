@@ -1,6 +1,6 @@
 import { h, hoja, toast, confirmar, avatar, campo, nombreCorto, TOMAS } from "../ui.js";
 import * as store from "../data/store.js";
-import { calcular, porIngreso, hoy0, fd, iso, parse, addD, days, span } from "../logic/fechas.js";
+import { calcular, porIngreso, hoy0, fd, iso, parse, addD, days, span, mesesDe } from "../logic/fechas.js";
 import { abrirFicha } from "./mas.js";
 
 let filtro = "todos", texto = "";
@@ -12,8 +12,11 @@ const ced = x => String(x || "").replace(/\D/g, "");
 export function fichaDe(it) {
   const fs = store.lista("fichas");
   return fs.find(f => f.id === it.fichaId) || fs.find(f => f.internoId === it.id)
-    || (ced(it.cedula) && fs.filter(f => ced(f.cedula) === ced(it.cedula)).sort((a, b) => String(b.act).localeCompare(String(a.act)))[0]) || null;
+    || (ced(it.cedula) && fs.filter(f => ced(f.cedula) === ced(it.cedula) && (!f.internoId || f.internoId === it.id)).sort((a, b) => String(b.act).localeCompare(String(a.act)))[0]) || null;
 }
+/* Estadías anteriores de la misma persona (reingresos: cada vez tiene su ficha y su registro) */
+export const anteriores = it => ced(it.cedula) ? store.lista("internos").filter(x => x.id !== it.id && x.estado !== "activo" && x.egreso && ced(x.cedula) === ced(it.cedula) && x.ingreso < it.ingreso).sort((a, b) => a.ingreso.localeCompare(b.ingreso)) : [];
+const verFicha = it => { const f = fichaDe(it); abrirFicha(it.cedula, it.nombre, false, f && f.id); };
 export function datosFicha(it) { const f = fichaDe(it); if (!f) return null; try { return JSON.parse(f.datos || "{}"); } catch (e) { return {}; } }
 /* Si se corrigen nombre, cédula, ingreso o tipo en Internos, se corrigen igual en su ficha (para que no queden distintos) */
 function corregirFicha(it) {
@@ -90,6 +93,7 @@ export function ficha(it, pest = "datos") {
   const datos = () => h("div", null,
     h("dl", { class: "datos" },
       h("dt", null, "Ingreso"), h("dd", null, fd(c.ing)),
+      h("dt", null, "Tratamiento"), h("dd", null, mesesDe(it, store.ajustes()) + " meses" + (Number(it.mesesTrat) > 0 ? " (lo decidió el equipo)" : "")),
       ...(it.estado === "activo" ? [
         h("dt", null, "Lleva"), h("dd", null, c.lleva),
         h("dt", null, "Le falta"), h("dd", null, c.falta),
@@ -99,14 +103,18 @@ export function ficha(it, pest = "datos") {
       it.estado === "egresado" ? [h("dt", null, "Egreso"), h("dd", null, fd(parse(it.egreso.fecha)) + " · " + it.egreso.motivo + (it.egreso.nota ? " · " + it.egreso.nota : ""))] : null,
       ...deLaFicha()),
     !fichaDe(it) && admin ? h("div", { class: "banner", style: { marginTop: "10px" } }, "Todavía no tiene ficha de ingreso guardada.") : null,
+    anteriores(it).length ? h("div", { class: "banner", style: { marginTop: "10px" } },
+      h("b", null, "🔁 Reingreso. "), "Estuvo antes: ",
+      anteriores(it).map(x => fd(parse(x.ingreso)) + " → " + fd(parse(x.egreso.fecha)) + " (" + x.egreso.motivo + ")").join(" · "),
+      it.estado === "activo" && !(Number(it.mesesTrat) > 0) ? h("div", { style: { marginTop: "6px" } }, "La duración la decide el equipo: ponela en «Cambiar datos» (ahora cuenta " + mesesDe(it, store.ajustes()) + " meses).") : null) : null,
     admin && it.estado !== "activo" ? h("div", { class: "row wrap", style: { marginTop: "16px" } },
-      h("button", { class: "btn", onclick: () => abrirFicha(it.cedula, it.nombre) }, "📋 Ficha de ingreso"),
+      h("button", { class: "btn", onclick: () => verFicha(it) }, "📋 Ficha de ingreso"),
       h("span", { class: "spacer" }),
       h("button", { class: "btn chico", onclick: () => deshacerEgreso(it, p) }, "↩ Deshacer egreso (fue un error)")) : null,
     admin && it.estado === "activo" ? h("div", { class: "row wrap", style: { marginTop: "16px" } },
       h("button", { class: "btn", onclick: () => { p.cerrar(); formInterno(it); } }, "✏️ Cambiar datos"),
       h("button", { class: "btn", onclick: () => { p.cerrar(); egreso(it); } }, "Dar de egreso"),
-      h("button", { class: "btn", onclick: () => abrirFicha(it.cedula, it.nombre) }, "📋 Ficha de ingreso"),
+      h("button", { class: "btn", onclick: () => verFicha(it) }, "📋 Ficha de ingreso"),
       h("span", { class: "spacer" }),
       h("button", { class: "btn peligro chico", onclick: () => borrarPorError(it, p) }, "Borrar (se cargó por error)")) : null);
   const deLaFicha = () => { const d = datosFicha(it); if (!d) return [];
@@ -157,17 +165,22 @@ export function formInterno(it) {
   if (!it) { abrirFicha("", "", true); return; }
   const f = h("form", { onsubmit: e => { e.preventDefault();
     const nombre = f.elements.nombre.value.trim(); if (!nombre) return;
-    const antes = [it.nombre, it.cedula, it.ingreso, it.tipo].join("|");
-    Object.assign(it, { nombre, cedula: f.elements.cedula.value.trim(), ingreso: f.elements.ingreso.value, tipo: f.elements.tipo.value });
-    if (antes === [it.nombre, it.cedula, it.ingreso, it.tipo].join("|")) { p.cerrar(); return; }
-    corregirFicha(it);
+    const antes = [it.nombre, it.cedula, it.ingreso, it.tipo].join("|"), mesesAntes = it.mesesTrat || "";
+    Object.assign(it, { nombre, cedula: f.elements.cedula.value.trim(), ingreso: f.elements.ingreso.value, tipo: f.elements.tipo.value, mesesTrat: f.elements.meses.value });
+    const cambioFicha = antes !== [it.nombre, it.cedula, it.ingreso, it.tipo].join("|");
+    if (!cambioFicha && mesesAntes === it.mesesTrat) { p.cerrar(); return; }
+    if (cambioFicha) corregirFicha(it);
     store.guardar("internos", it, { accion: "Cambió datos", detalle: nombre, internoId: it.id });
-    toast("Datos guardados (también en su ficha de ingreso)"); p.cerrar(); } },
+    toast(cambioFicha ? "Datos guardados (también en su ficha de ingreso)" : "Duración del tratamiento guardada"); p.cerrar(); } },
     h("p", { class: "small mut" }, "Lo que cambies acá se corrige también en su ficha de ingreso."),
     campo("Nombre y apellido", h("input", { type: "text", name: "nombre", value: it.nombre, required: true, autocomplete: "off" })),
     campo("Cédula", h("input", { type: "text", name: "cedula", value: it.cedula, placeholder: "1.234.567-8", autocomplete: "off" })),
     campo("Fecha de ingreso", h("input", { type: "date", name: "ingreso", value: it.ingreso, required: true })),
     campo("Tipo", h("select", { name: "tipo" }, ["Privado", "MIDES"].map(t => h("option", { selected: it.tipo === t }, t)))),
+    campo("Duración del tratamiento", h("select", { name: "meses" },
+      h("option", { value: "" }, "La de siempre (" + store.ajustes().mesesTratamiento + " meses)"),
+      Array.from({ length: 12 }, (_, k) => h("option", { value: String(k + 1), selected: String(it.mesesTrat || "") === String(k + 1) }, (k + 1) + (k ? " meses" : " mes") + " (la decide el equipo)")))),
+    anteriores(it).length ? h("p", { class: "small mut" }, "Es un reingreso: el equipo decide cuánto dura esta vez.") : null,
     h("button", { class: "btn pri", style: { width: "100%", marginTop: "8px" } }, "Guardar"));
   const p = hoja("Cambiar datos", f);
 }
