@@ -2,7 +2,7 @@ import { h, hoja, toast, confirmar, avatar, campo, nombreCorto } from "../ui.js"
 import * as store from "../data/store.js";
 import { fd, parse, porIngreso, iso, hoy0 } from "../logic/fechas.js";
 import { ficha } from "./internos.js";
-import { salir, VERSION } from "../app.js";
+const salir = () => window.__alas.salir(), VERSION = () => window.__alas.VERSION; // sin importar app.js (evita que la app arranque dos veces)
 import { mensualidad, planilla } from "./mensual.js";
 import { vistaSeguridad } from "../bloqueo.js";
 import { vistaAvisos } from "../avisos.js";
@@ -30,7 +30,7 @@ export function vistaMas(cont, { sub, ir }) {
       h("button", { class: "int", onclick: () => id === "ficha" ? abrirFicha() : ir("mas", id) }, h("div", { class: "av", style: { background: "var(--card2)", color: "var(--ink)" } }, ic),
         h("div", null, h("div", { class: "nom" }, n), h("div", { class: "det" }, d)), h("span", { class: "der mut" }, "›")))),
     h("div", { class: "card", style: { marginTop: "16px" } },
-      h("p", { class: "small mut", style: { marginTop: 0 } }, (store.enModo() === "prueba" ? "Modo prueba · los datos son inventados" : "Conectada a la base nueva (Alas v2)") + " · versión " + VERSION + " · " + store.usuario().nombre),
+      h("p", { class: "small mut", style: { marginTop: 0 } }, (store.enModo() === "prueba" ? "Modo prueba · los datos son inventados" : "Conectada a la base nueva (Alas v2)") + " · versión " + VERSION() + " · " + store.usuario().nombre),
       h("div", { class: "row wrap" },
         store.enModo() === "prueba" ? h("button", { class: "btn", onclick: async () => { if (await confirmar("Volver a empezar", "Se borran los cambios de prueba y vuelven los datos inventados del principio.", { si: "Volver a empezar" })) { store.reiniciarPrueba(); toast("Datos de prueba reiniciados"); } } }, "↺ Reiniciar datos de prueba") : null,
         h("button", { class: "btn", onclick: salir }, "Salir"))));

@@ -10,7 +10,7 @@ import { vistaDespensa } from "./modules/despensa.js";
 import { vistaBitacora } from "./modules/bitacora.js";
 import { proteger } from "./bloqueo.js";
 
-export const VERSION = "0.6.3";
+export const VERSION = "0.6.4";
 
 // Módulos de la app. Los que tienen "pronto" se construyen en las próximas etapas.
 const MODULOS = [
@@ -115,6 +115,7 @@ function entrar(u) {
   try { sessionStorage.setItem("alas-v2-u", u.id); } catch (e) {}
   armar();
 }
+window.__alas = { get VERSION() { return VERSION; }, salir: (...a) => salir(...a) };
 export function salir() {
   if (store.enModo() === "nube") { store.cortarNube(); store.setUsuario(null); nube.salir(); return; }
   try { sessionStorage.removeItem("alas-v2-u"); } catch (e) {} store.setUsuario(null); pantallaEntrar();
