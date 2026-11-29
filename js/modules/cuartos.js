@@ -1,4 +1,4 @@
-import { h, hoja, toast, confirmar, avatar, nombreCorto } from "../ui.js";
+import { h, hoja, toast, confirmar, avatar, nombreCorto, buscador } from "../ui.js";
 import * as store from "../data/store.js";
 import { hacerPDF, encabezado, cortar } from "../pdf.js";
 import { hoy0, fullM, parse, fd, iso } from "../logic/fechas.js";
@@ -10,6 +10,7 @@ const asignaciones = () => Object.fromEntries(store.lista("cuartos").map(c => [c
 const nombreLugar = k => k === "tropilla" ? "Tropilla" : k === "fuera" ? "No entra en cuartos" : k === "" ? "Sin cama" : "Cuarto " + k;
 
 let pantalla = "cuartos";
+const busca = { q: "" };   // lo que se escribió en el buscador (queda al volver)
 export function vistaCuartos(cont) {
   const cambiar = k => { pantalla = k; cont.replaceChildren(); vistaCuartos(cont); };
   cont.append(h("div", { class: "chips" }, [["cuartos", "🛏 Cuartos"], ["sectores", "🧑‍🍳 Sectores"]].map(([k, n]) =>
@@ -19,7 +20,7 @@ export function vistaCuartos(cont) {
   const lis = activos();
   const de = k => lis.filter(i => lugarDe(A[i.id]) === k);
   const meses = i => fullM(parse(i.ingreso), hoy);
-  const persona = (i, extra) => h("button", { class: "int", style: { padding: "6px 10px" }, onclick: () => admin ? menu(i) : null }, avatar(i),
+  const persona = (i, extra) => h("button", { class: "int", "data-nom": i.nombre, style: { padding: "6px 10px" }, onclick: () => admin ? menu(i) : null }, avatar(i),
     h("div", null, h("div", { class: "nom" }, i.nombre), h("div", { class: "det" }, meses(i) + (meses(i) === 1 ? " mes" : " meses") + (calc(i).afuera ? " · de salida" : "") + (extra ? " · " + extra : ""))));
   const tropilla = de("tropilla"), sin = de(""), fuera = de("fuera");
   cont.append(
@@ -28,16 +29,17 @@ export function vistaCuartos(cont) {
       h("button", { class: "btn", onclick: historial }, "Historial"),
       h("button", { class: "btn", onclick: () => compartir(lis, A) }, "📄 Cuartos en PDF")),
     !admin ? h("div", { class: "banner" }, "Solo los administradores pueden cambiar los cuartos.") : null,
-    sin.length ? h("div", { class: "card", style: { borderColor: "var(--warn)" } }, h("h3", null, "⚠ Sin cama (" + sin.length + ")"), h("div", { class: "lista", style: { marginTop: "8px" } }, sin.map(i => persona(i)))) : null,
+    buscador(cont, busca),
+    sin.length ? h("div", { class: "card", "data-grupo": "1", style: { borderColor: "var(--warn)" } }, h("h3", null, "⚠ Sin cama (" + sin.length + ")"), h("div", { class: "lista", style: { marginTop: "8px" } }, sin.map(i => persona(i)))) : null,
     h("div", { class: "grid" },
-      h("div", { class: "card" }, h("div", { class: "row" }, h("h3", null, "Tropilla"), h("span", { class: "spacer" }), h("span", { class: "tag" + (tropilla.length > C.camasTropilla ? " mides" : "") }, tropilla.length + " / " + C.camasTropilla + " camas")),
+      h("div", { class: "card", "data-grupo": "1" }, h("div", { class: "row" }, h("h3", null, "Tropilla"), h("span", { class: "spacer" }), h("span", { class: "tag" + (tropilla.length > C.camasTropilla ? " mides" : "") }, tropilla.length + " / " + C.camasTropilla + " camas")),
         h("p", { class: "small mut", style: { margin: "4px 0 8px" } }, "Los que tienen sector duermen acá."),
         h("div", { class: "lista" }, [...C.sectores, ""].flatMap(s => tropilla.filter(i => (A[i.id].sector || "") === s).map(i => persona(i, s || "sin sector"))))),
       Object.keys(C.camas).map(k => { const q = de(k), lleno = q.length >= C.camas[k];
-        return h("div", { class: "card" }, h("div", { class: "row" }, h("h3", null, "Cuarto " + k), h("span", { class: "spacer" }), h("span", { class: "tag" + (q.length > C.camas[k] ? " mides" : "") }, q.length + " / " + C.camas[k] + " camas")),
+        return h("div", { class: "card", "data-grupo": "1" }, h("div", { class: "row" }, h("h3", null, "Cuarto " + k), h("span", { class: "spacer" }), h("span", { class: "tag" + (q.length > C.camas[k] ? " mides" : "") }, q.length + " / " + C.camas[k] + " camas")),
           C.manuales.includes(k) ? h("p", { class: "small mut", style: { margin: "4px 0 8px" } }, "Sin tranca: no rota solo. Se eligen a mano (recomendado más de " + C.mesesCuarto3 + " meses).") : h("p", { class: "small mut", style: { margin: "4px 0 8px" } }, lleno ? "Lleno" : (C.camas[k] - q.length) + " cama(s) libre(s)"),
           h("div", { class: "lista" }, q.map(i => persona(i)))); })),
-    fuera.length ? h("div", { class: "card" }, h("h3", null, "No entran en cuartos (" + fuera.length + ")"), h("p", { class: "small mut" }, "Siguen en la lista de internos pero duermen en la otra chacra."), h("div", { class: "lista" }, fuera.map(i => persona(i)))) : null);
+    fuera.length ? h("div", { class: "card", "data-grupo": "1" }, h("h3", null, "No entran en cuartos (" + fuera.length + ")"), h("p", { class: "small mut" }, "Siguen en la lista de internos pero duermen en la otra chacra."), h("div", { class: "lista" }, fuera.map(i => persona(i)))) : null);
 }
 
 /* Sector: al ponerlo en un sector pasa solo a dormir en Tropilla (regla de siempre).
@@ -156,9 +158,10 @@ function vistaSectores(cont) {
   const sinSector = lis.filter(i => !(A[i.id] || {}).sector && lugarDe(A[i.id]) !== "fuera");
   const elegir = s => {
     const libres = sinSector.filter(i => true);
-    const p = hoja("¿Quién va a " + s + "?", libres.length ? h("div", { class: "lista" }, libres.map(i => h("button", { class: "int", onclick: () => {
+    const caja = h("div"), b2 = { q: "" };
+    const p = hoja("¿Quién va a " + s + "?", libres.length ? (caja.append(buscador(caja, b2), h("div", { class: "lista" }, libres.map(i => h("button", { class: "int", "data-nom": i.nombre, onclick: () => {
       ponerSector(i, s); p.cerrar(); toast(nombreCorto(i.nombre) + " → " + s + " (duerme en Tropilla)"); } }, avatar(i),
-      h("div", null, h("div", { class: "nom" }, i.nombre), h("div", { class: "det" }, "Ahora: " + nombreLugar(lugarDe(A[i.id]))))))) : h("p", { class: "mut" }, "Todos tienen sector."));
+      h("div", null, h("div", { class: "nom" }, i.nombre), h("div", { class: "det" }, "Ahora: " + nombreLugar(lugarDe(A[i.id])))))))), caja) : h("p", { class: "mut" }, "Todos tienen sector."));
   };
   const menuPersona = i => {
     const c = A[i.id] || {};
@@ -172,9 +175,10 @@ function vistaSectores(cont) {
   cont.append(h("div", { class: "row wrap" }, h("h1", null, "Sectores"), h("span", { class: "spacer" }), h("span", { class: "mut" }, lis.length - sinSector.length + " con sector")),
     h("p", { class: "small mut" }, "Al ponerlo en un sector pasa solo a dormir en Tropilla. Si lo sacás, vuelve al cuarto donde estaba (si hay lugar)."),
     !admin ? h("div", { class: "banner" }, "Solo los administradores pueden cambiar los sectores.") : null,
+    buscador(cont, busca),
     h("div", { class: "grid" }, C.sectores.map(s => { const q = enSector(s);
-      return h("div", { class: "card" }, h("div", { class: "row" }, h("h3", null, s), h("span", { class: "spacer" }), h("span", { class: "tag" }, q.length)),
-        q.length ? h("div", { class: "lista", style: { marginTop: "8px" } }, q.map(i => h("button", { class: "int", style: { padding: "6px 10px" }, onclick: () => admin ? menuPersona(i) : null }, avatar(i),
+      return h("div", { class: "card", "data-grupo": "1" }, h("div", { class: "row" }, h("h3", null, s), h("span", { class: "spacer" }), h("span", { class: "tag" }, q.length)),
+        q.length ? h("div", { class: "lista", style: { marginTop: "8px" } }, q.map(i => h("button", { class: "int", "data-nom": i.nombre, style: { padding: "6px 10px" }, onclick: () => admin ? menuPersona(i) : null }, avatar(i),
           h("div", null, h("div", { class: "nom" }, i.nombre), h("div", { class: "det" }, (m => m + (m === 1 ? " mes" : " meses") + " en la casa")(fullM(parse(i.ingreso), hoy0()))))))) : h("p", { class: "mut small", style: { margin: "8px 0" } }, "Nadie todavía."),
         admin ? h("button", { class: "btn chico", style: { marginTop: "6px" }, onclick: () => elegir(s) }, "＋ Agregar") : null); })),
     h("div", { class: "card" }, h("h3", null, "Sin sector (" + sinSector.length + ")"),

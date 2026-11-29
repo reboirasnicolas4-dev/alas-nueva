@@ -1,4 +1,4 @@
-import { h, toast, hoja, avatar, campo, nombreCorto, TOMAS, fechaLarga } from "../ui.js";
+import { h, toast, hoja, avatar, campo, nombreCorto, TOMAS, fechaLarga, buscador } from "../ui.js";
 import * as store from "../data/store.js";
 import { calcular, hoy0, iso, parse, tomaPorHora, porIngreso, addD, fd } from "../logic/fechas.js";
 
@@ -12,6 +12,7 @@ export function quienesToman(t, fecha = hoy0()) {
 export const marcaDe = (fecha, t, id) => store.lista("entregas").find(e => e.fecha === fecha && e.toma === t && e.internoId === id);
 export function cuenta(t, fecha = hoy0()) { const q = quienesToman(t, fecha), f = iso(fecha); return { tot: q.length, hechas: q.filter(i => marcaDe(f, t, i.id)).length }; }
 
+const busca = { q: "" };   // buscador por nombre (queda escrito mientras se marca)
 export function vistaMedicacion(cont) {
   if (!tomaAMano) toma = tomaPorHora();
   const hoy = hoy0(), f = iso(hoy), admin = store.puede("medicacion");
@@ -27,11 +28,12 @@ export function vistaMedicacion(cont) {
     h("div", { class: "progreso", role: "progressbar", "aria-valuenow": hechas, "aria-valuemax": q.length }, h("i", { style: { width: (q.length ? hechas / q.length * 100 : 0) + "%" } })),
     !admin ? h("div", { class: "banner" }, "Solo los administradores pueden marcar la medicación. Vos podés mirar.") : null,
     h("label", { class: "row small mut", style: { margin: "0 0 8px" } }, h("input", { type: "checkbox", checked: verHechos, onchange: e => { verHechos = e.target.checked; cont.replaceChildren(); vistaMedicacion(cont); } }), "Mostrar los ya marcados"),
+    q.length ? buscador(cont, busca) : null,
     q.length ? h("div", { class: "lista" }, q.filter(i => verHechos || !marcaDe(f, toma, i.id)).map(i => fila(i))) : h("div", { class: "vacio" }, "Nadie toma medicación en el " + toma + "."));
 
   function fila(i) {
     const m = marcaDe(f, toma, i.id);
-    return h("div", { class: "med" + (m ? (m.estado === "dada" ? " dada" : " no") : "") }, avatar(i),
+    return h("div", { "data-nom": i.nombre, class: "med" + (m ? (m.estado === "dada" ? " dada" : " no") : "") }, avatar(i),
       h("div", { class: "q" }, h("b", null, i.nombre), h("div", { class: "dosis" }, i.meds[toma]),
         m ? h("div", { class: "small mut" }, (m.estado === "dada" ? "Dada" : "No la tomó" + (m.motivo ? ": " + m.motivo : "")) + " · " + m.hora + " · " + m.usuario) : null),
       admin ? (m ? h("button", { class: "btn chico", onclick: () => desmarcar(m) }, "Deshacer")

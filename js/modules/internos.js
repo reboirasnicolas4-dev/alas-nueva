@@ -1,4 +1,4 @@
-import { h, hoja, toast, confirmar, avatar, campo, nombreCorto, TOMAS } from "../ui.js";
+import { h, hoja, toast, confirmar, avatar, campo, nombreCorto, TOMAS, coincide } from "../ui.js";
 import * as store from "../data/store.js";
 import { calcular, porIngreso, hoy0, fd, iso, parse, addD, days, span, mesesDe } from "../logic/fechas.js";
 import { abrirFicha } from "./mas.js";
@@ -41,16 +41,16 @@ export function vistaInternos(cont, { sub }) {
       h("span", { class: "spacer" }),
       admin ? h("button", { class: "btn pri", onclick: () => abrirFicha("", "", true) }, "＋ Interno nuevo") : null,
       h("button", { class: "btn no-print", onclick: imprimirLista }, "📄 Lista en PDF")),
-    h("div", { class: "buscar" }, h("input", { type: "text", placeholder: "Buscar por nombre o cédula", value: texto, oninput: e => { texto = e.target.value; pintarLista(); } })),
+    h("div", { class: "buscar" }, h("input", { type: "text", placeholder: "Buscar por nombre, apellido o cédula", value: texto, oninput: e => { texto = e.target.value; pintarLista(); } })),
     h("div", { class: "chips" }, FILTROS.map(([k, t]) => h("button", { class: "chip" + (filtro === k ? " on" : ""), onclick: () => { filtro = k; cont.replaceChildren(); vistaInternos(cont, { sub: "" }); } }, t))),
     h("div", { id: "lista-int" }));
   pintarLista();
   if (sub) { const it = store.buscar("internos", sub); if (it) ficha(it); }
 
   function pintarLista() {
-    const q = texto.trim().toLowerCase();
+    const q = texto.trim();
     const hoy = hoy0();
-    const vis = lis.filter(({ i, c }) => (!q || i.nombre.toLowerCase().includes(q) || String(i.cedula).includes(q)) &&
+    const vis = lis.filter(({ i, c }) => coincide(i.nombre, q, i.cedula) &&
       (filtro === "todos" || i.tipo === filtro || (filtro === "afuera" && c.afuera) || (filtro === "salen" && c.sal && days(hoy, c.sal) <= 7) || (filtro === "terminan" && c.finPronto)));
     const caja = cont.querySelector("#lista-int"); caja.replaceChildren();
     if (!vis.length) { caja.append(h("div", { class: "vacio" }, "No hay internos con ese filtro.")); return; }

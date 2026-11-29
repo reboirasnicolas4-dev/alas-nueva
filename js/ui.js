@@ -62,3 +62,32 @@ export const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "vier
 export const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "setiembre", "octubre", "noviembre", "diciembre"];
 export const fechaLarga = d => DIAS[d.getDay()][0].toUpperCase() + DIAS[d.getDay()].slice(1) + " " + d.getDate() + " de " + MESES[d.getMonth()];
 export const TOMAS = [["desayuno", "Desayuno"], ["almuerzo", "Almuerzo"], ["merienda", "Merienda"], ["cena", "Cena"]];
+
+/* ---------- Buscador por nombre y apellido ----------
+   Escribís las primeras letras del nombre o del apellido (o de los dos) y la lista se va achicando.
+   No importan mayúsculas ni tildes: "jo ra" encuentra a "Joaquín Ramos". */
+const sinTildes = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+export function coincide(nombre, q, extra = "") {
+  const ps = sinTildes(q).split(/\s+/).filter(Boolean); if (!ps.length) return true;
+  const palabras = sinTildes(nombre).split(/[\s.,-]+/).filter(Boolean);
+  const ext = String(extra || "").replace(/\D/g, "");
+  return ps.every(p => palabras.some(w => w.startsWith(p)) || (/^[\d.\-]+$/.test(p) && ext.includes(p.replace(/\D/g, ""))));
+}
+/** Caja de búsqueda que esconde (sin redibujar) los elementos con data-nom que no coinciden.
+ *  Los bloques con data-grupo que se quedan sin nadie también se esconden. */
+export function buscador(contenedor, estado, placeholder = "Buscar por nombre o apellido") {
+  const aplicar = () => {
+    const q = estado.q || "";
+    contenedor.querySelectorAll("[data-nom]").forEach(e => { e.style.display = coincide(e.dataset.nom, q) ? "" : "none"; });
+    contenedor.querySelectorAll("[data-grupo]").forEach(g => { const ps = [...g.querySelectorAll("[data-nom]")];
+      g.style.display = !q || !ps.length || ps.some(e => e.style.display !== "none") ? "" : "none"; });
+    let v = contenedor.querySelector(".nadie-busqueda");
+    const alguno = [...contenedor.querySelectorAll("[data-nom]")].some(e => e.style.display !== "none");
+    if (q && !alguno) { if (!v) { v = h("div", { class: "vacio nadie-busqueda" }, "Nadie con ese nombre."); contenedor.append(v); } }
+    else if (v) v.remove();
+  };
+  const inp = h("input", { type: "search", placeholder, value: estado.q || "", autocomplete: "off", oninput: e => { estado.q = e.target.value; aplicar(); } });
+  const caja = h("div", { class: "buscar" }, inp);
+  setTimeout(aplicar, 0);
+  return caja;
+}
