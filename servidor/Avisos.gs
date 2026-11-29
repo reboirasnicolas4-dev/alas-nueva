@@ -137,7 +137,7 @@ function resumenDiario() {
 }
 
 /* ---------- Copia de seguridad semanal (archivo en tu Drive) ---------- */
-const COLS = ["internos", "entregas", "registro", "usuarios", "cuartos", "turnos", "productos", "movimientos", "bitacora", "tareas", "fichas", "mensualidad", "rotaciones", "nojuntar", "ajustes"];
+const COLS = ["internos", "entregas", "registro", "usuarios", "cuartos", "turnos", "productos", "movimientos", "bitacora", "tareas", "fichas", "mensualidad", "rotaciones", "nojuntar", "papelera", "ajustes"];
 function copiaSemanal() {
   const datos = { fecha: new Date().toISOString() }; COLS.forEach(c => datos[c] = leer_(c));
   const nombre = "Copia Alas v2 " + Utilities.formatDate(new Date(), ZONA, "yyyy-MM-dd") + ".json";

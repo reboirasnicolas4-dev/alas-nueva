@@ -2,6 +2,8 @@ import { h, hoja, toast, confirmar, avatar, campo, nombreCorto, DIAS, MESES } fr
 import * as store from "../data/store.js";
 import { hoy0, fd, parse, iso, inicioSemana } from "../logic/fechas.js";
 import { activos } from "./internos.js";
+import { formTurno } from "./medicos.js";
+import { detectarTurno } from "../logic/detectar.js";
 
 // Igual que la Bitácora actual: solo internos, tipos Urgente/Familiar/Interno, semana de viernes a viernes
 // (cambia el viernes al mediodía), lo urgente primero, Tareas aparte, egresados como archivo.
@@ -98,14 +100,25 @@ export function anotar(interno) {
   const Reco = window.SpeechRecognition || window.webkitSpeechRecognition;
   const f = h("form", { onsubmit: e => { e.preventDefault(); const i = store.buscar("internos", sel.value), t = ta.value.trim();
     if (!i) { toast("Elegí de quién es la nota"); return; } if (!t) { toast("Escribí algo"); return; }
-    store.guardar("bitacora", { fecha: new Date().toISOString(), tipo, internoId: i.id, nombre: i.nombre, texto: t, quien: store.usuario().nombre, email: store.usuario().email || "", anulado: "", editado: "", antes: "" },
+    const nota = store.guardar("bitacora", { fecha: new Date().toISOString(), tipo, internoId: i.id, nombre: i.nombre, texto: t, quien: store.usuario().nombre, email: store.usuario().email || "", anulado: "", editado: "", antes: "" },
       { accion: "Bitácora", detalle: (tipo === "urgente" ? "URGENTE · " : "") + i.nombre, internoId: i.id });
-    toast(tipo === "urgente" ? "⚠ Urgente anotado" : "✓ Anotado"); p.cerrar(); } },
+    toast(tipo === "urgente" ? "⚠ Urgente anotado" : "✓ Anotado"); p.cerrar();
+    proponerTurno(i, nota); } },
     interno ? h("input", { type: "hidden" }) : sel, chips, ta,
     Reco ? h("button", { type: "button", class: "btn chico", style: { marginTop: "6px" }, onclick: () => { const r = new Reco(); r.lang = "es-UY"; r.onresult = ev => { ta.value += (ta.value ? " " : "") + ev.results[0][0].transcript; }; r.start(); toast("🎤 Hablá ahora…"); } }, "🎤 Dictar") : null,
     h("button", { class: "btn pri", style: { width: "100%", marginTop: "10px" } }, "Guardar"));
   if (interno) sel.value = interno.id;
   const p = hoja(interno ? interno.nombre : "Anotar novedad", f);
+}
+
+/* Si la nota habla de un médico con fecha, ofrece agendarlo en Médicos (pregunta siempre; no duplica) */
+async function proponerTurno(i, nota) {
+  const d = detectarTurno(nota.texto); if (!d || !store.puede("editar")) return;
+  const ya = store.lista("turnos").find(x => x.internoId === i.id && x.fecha === d.fecha && x.estado === "pendiente");
+  const fecha = fd(parse(d.fecha));
+  if (ya) { toast("Ese turno de " + nombreCorto(i.nombre) + " del " + fecha + " ya está en Médicos"); return; }
+  if (!await confirmar("¿Agendar en Médicos?", "La nota dice que " + nombreCorto(i.nombre) + " tiene " + (d.especialidad || "médico") + " el " + fecha + (d.hora ? " a las " + d.hora : "") + ". ¿Lo anoto en Médicos? Vas a poder revisar y completar los datos antes de guardar.", { si: "Sí, agendar", no: "No" })) return;
+  formTurno(null, { internoId: i.id, nombre: i.nombre, fecha: d.fecha, hora: d.hora, especialidad: d.especialidad, notas: "De la bitácora: " + nota.texto.slice(0, 200), origen: "bitacora:" + nota.id });
 }
 
 function panel(i, soloVer) {

@@ -9,11 +9,12 @@ import { vistaAvisos } from "../avisos.js";
 
 const SECCIONES = [
   ["ficha", "📋", "Fichas de ingreso", "Fichas guardadas y sin terminar, para ver, corregir o imprimir", "editar"],
-  ["mensualidad", "📅", "Mensualidad", "Privados: quién pagó · MIDES: recordatorio para el jefe"],
+  ["mensualidad", "📅", "Mensualidad", "Privados: quién pagó · MIDES: quién cumple fecha", "editar"],
   ["planilla", "🖨️", "Planilla de suministros", "Medicación del mes para imprimir"],
   ["egresados", "🎓", "Egresados", "Los que ya se fueron, con su historial"],
   ["destallo", "🤝", "Destallo", "Los que están haciendo el destallo"],
-  ["registro", "🕘", "Registro", "Quién cambió qué y cuándo"],
+  ["registro", "🕘", "Registro", "Quién cambió qué y cuándo", "editar"],
+  ["papelera", "🗑", "Papelera", "Lo que se borró: se puede recuperar", "editar"],
   ["ajustes", "⚙", "Ajustes", "Tratamiento, salidas, fechas especiales, motivos", "editar"],
   ["usuarios", "👤", "Usuarios", "Pedidos de usuario, roles y permisos", "dueno"],
   ["avisos", "🔔", "Avisos al celular", "Salidas, médicos, urgentes y resumen"],
@@ -24,7 +25,7 @@ const SECCIONES = [
 export function vistaMas(cont, { sub, ir }) {
   const s = SECCIONES.find(x => x[0] === sub);
   if (sub === "ficha") { abrirFicha(); return; }
-  if (s) { cont.append(h("button", { class: "btn chico", style: { marginBottom: "12px" }, onclick: () => ir("mas") }, "‹ Más")); ({ egresados, destallo, registro, ajustes, usuarios, apariencia, mensualidad, planilla, avisos: vistaAvisos, seguridad: c => vistaSeguridad(c, store.usuario().nombre) })[s[0]](cont); return; }
+  if (s) { cont.append(h("button", { class: "btn chico", style: { marginBottom: "12px" }, onclick: () => ir("mas") }, "‹ Más")); ({ egresados, destallo, registro, papelera, ajustes, usuarios, apariencia, mensualidad, planilla, avisos: vistaAvisos, seguridad: c => vistaSeguridad(c, store.usuario().nombre) })[s[0]](cont); return; }
   cont.append(h("h1", { style: { marginBottom: "12px" } }, "Más"),
     h("div", { class: "lista" }, SECCIONES.filter(x => !x[4] || (x[4] === "dueno" ? store.esDueno() : store.puede(x[4]))).map(([id, ic, n, d]) =>
       h("button", { class: "int", onclick: () => id === "ficha" ? abrirFicha() : ir("mas", id) }, h("div", { class: "av", style: { background: "var(--card2)", color: "var(--ink)" } }, ic),
@@ -157,4 +158,19 @@ export function abrirFicha(ced, nom, nueva, fid) {
     if (store.enModo() === "prueba") sessionStorage.setItem("alas-v2-modo", "prueba");
   } catch (e) {}
   location.href = "ficha/";
+}
+
+/* ---------- Papelera: lo que se borró por error se puede recuperar ---------- */
+const NOMBRE_COL = { internos: "Interno", turnos: "Turno médico", bitacora: "Nota de bitácora", fichas: "Ficha de ingreso", tareas: "Tarea", productos: "Producto de despensa" };
+function papelera(cont) {
+  const ps = store.lista("papelera").slice().sort((a, b) => b.fecha.localeCompare(a.fecha));
+  cont.append(h("h1", null, "🗑 Papelera"), h("p", { class: "small mut" }, "Cuando se borra un interno, un turno, una nota, una ficha, una tarea o un producto, queda acá. Si fue un error, tocá «Recuperar»."),
+    ps.length ? h("div", { class: "lista" }, ps.map(x => h("div", { class: "int" },
+      h("div", { style: { flex: 1 } }, h("div", { class: "nom" }, (NOMBRE_COL[x.col] || x.col) + ": " + x.que), h("div", { class: "det" }, "Borrado el " + new Date(x.fecha).toLocaleString("es-UY", { dateStyle: "short", timeStyle: "short" }) + (x.quien ? " por " + x.quien : ""))),
+      h("button", { class: "btn chico", onclick: async () => {
+        let doc; try { doc = JSON.parse(x.doc); } catch (e) { toast("No se pudo leer"); return; }
+        if (store.buscar(x.col, doc.id)) { toast("Ya existe: no hace falta recuperarlo"); return; }
+        if (!await confirmar("Recuperar", "¿Vuelve " + (NOMBRE_COL[x.col] || "esto").toLowerCase() + " «" + x.que + "» a la app, como estaba?", { si: "Recuperar" })) return;
+        store.guardar(x.col, doc, { accion: "Recuperado de la papelera", detalle: (NOMBRE_COL[x.col] || x.col) + ": " + x.que, internoId: x.col === "internos" ? doc.id : doc.internoId || "" });
+        store.borrar("papelera", x.id); toast("Recuperado"); } }, "↩ Recuperar")))) : h("div", { class: "vacio" }, "La papelera está vacía."));
 }

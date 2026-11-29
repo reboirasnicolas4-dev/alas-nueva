@@ -5,7 +5,7 @@ import { DEFAULT_REGLAS } from "../logic/fechas.js";
 import { datosDePrueba } from "./demo.js";
 
 const CLAVE = "alas-v2-prueba";
-export const COLECCIONES = ["internos", "entregas", "registro", "usuarios", "cuartos", "turnos", "productos", "movimientos", "bitacora", "tareas", "fichas", "mensualidad", "rotaciones", "nojuntar", "ajustes"];
+export const COLECCIONES = ["internos", "entregas", "registro", "usuarios", "cuartos", "turnos", "productos", "movimientos", "bitacora", "tareas", "fichas", "mensualidad", "rotaciones", "nojuntar", "papelera", "ajustes"];
 
 let db = null, memoria = null, modo = "prueba", nube = null, cortes = [];
 const oyentes = new Set();
@@ -26,17 +26,21 @@ export function iniciarPrueba() {
 }
 
 /** Modo nube: se llama después de entrar con un usuario aprobado */
+export const SOLO_ADMIN = ["fichas", "registro", "mensualidad", "borradores", "papelera"];
 export function iniciarNube(modNube) {
   modo = "nube"; nube = modNube; db = vacio(); cortes.forEach(f => f()); cortes = [];
   const cargadas = new Set();
   return new Promise(res => {
-    for (const c of COLECCIONES) {
+    // Lo sensible (fichas de ingreso, registro de cambios, mensualidad) solo lo bajan Admin y Dueño
+    const esAdm = usuarioActual && (usuarioActual.rol === "Admin" || usuarioActual.rol === "Dueño");
+    const cols = COLECCIONES.filter(c => esAdm || !SOLO_ADMIN.includes(c));
+    for (const c of cols) {
       cortes.push(nube.escuchar(c, docs => {
         if (c === "ajustes") db.ajustes = Object.assign({}, DEFAULT_REGLAS, docs.find(d => d.id === "reglas") || {});
         else db[c] = docs;
-        cargadas.add(c); if (cargadas.size === COLECCIONES.length) res();
+        cargadas.add(c); if (cargadas.size === cols.length) res();
         avisar();
-      }, e => { cargadas.add(c); if (cargadas.size === COLECCIONES.length) res(); alError(e); }));
+      }, e => { cargadas.add(c); if (cargadas.size === cols.length) res(); alError(e); }));
     }
     setTimeout(res, 8000); // sin señal: arranca con lo que tenga guardado
   });
@@ -48,8 +52,8 @@ export function reiniciarPrueba() { if (modo !== "prueba") return; db = datosDeP
 const avisar = () => oyentes.forEach(f => { try { f(); } catch (e) { console.error(e); } });
 export const alCambiar = f => (oyentes.add(f), () => oyentes.delete(f));
 
-export const lista = col => db[col];
-export const buscar = (col, id) => db[col].find(x => x.id === id);
+export const lista = col => db[col] || [];
+export const buscar = (col, id) => (db[col] || []).find(x => x.id === id);
 export const ajustes = () => db.ajustes;
 export const nuevoId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
@@ -68,6 +72,7 @@ function anotar(accion, internoId, detalle) {
 
 /** Guarda (crea o cambia) un registro y deja constancia en Registro */
 export function guardar(col, obj, { accion, detalle, internoId } = {}) {
+  db[col] = db[col] || [];
   if (!obj.id) obj.id = nuevoId(col.slice(0, 1));
   const i = db[col].findIndex(x => x.id === obj.id);
   if (i >= 0) db[col][i] = obj; else db[col].push(obj);
@@ -76,7 +81,12 @@ export function guardar(col, obj, { accion, detalle, internoId } = {}) {
   grabar(); avisar();
   return obj;
 }
+/* Lo importante que se borra queda en la Papelera (se puede recuperar desde Más → Papelera) */
+const A_PAPELERA = ["internos", "turnos", "bitacora", "fichas", "tareas", "productos"];
 export function borrar(col, id, { accion, detalle, internoId } = {}) {
+  db[col] = db[col] || [];
+  const viejo = db[col].find(x => x.id === id);
+  if (viejo && A_PAPELERA.includes(col)) guardar("papelera", { id: col + "_" + id + "_" + Date.now().toString(36), col, doc: JSON.stringify(viejo), fecha: new Date().toISOString(), quien: usuarioActual ? usuarioActual.nombre : "", que: detalle || viejo.nombre || viejo.titulo || id });
   db[col] = db[col].filter(x => x.id !== id);
   enviar(() => nube.eliminar(col, id));
   if (accion) anotar(accion, internoId || "", detalle);

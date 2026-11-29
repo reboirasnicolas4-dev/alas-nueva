@@ -29,6 +29,9 @@ function corregirFicha(it) {
   if (it.fichaId !== f.id) { it.fichaId = f.id; }
 }
 
+let filtroH = "";
+const fechaHist = f => { const d = f.length > 10 ? new Date(f.length === 16 ? f + ":00" : f) : parse(f); return isNaN(d) ? f : d.toLocaleDateString("es-UY") + (f.length > 10 ? " " + d.toTimeString().slice(0, 5) : ""); };
+
 const FILTROS = [["todos", "Todos"], ["Privado", "Privado"], ["MIDES", "MIDES"], ["afuera", "De salida"], ["salen", "Salen esta semana"], ["terminan", "Terminan pronto"]];
 
 export function vistaInternos(cont, { sub }) {
@@ -118,13 +121,13 @@ export function ficha(it, pest = "datos") {
       h("button", { class: "btn", onclick: () => verFicha(it) }, "📋 Ficha de ingreso"),
       h("span", { class: "spacer" }),
       h("button", { class: "btn peligro chico", onclick: () => borrarPorError(it, p) }, "Borrar (se cargó por error)")) : null);
-  const deLaFicha = () => { const d = datosFicha(it); if (!d) return [];
+  const deLaFicha = () => { if (!admin) return []; const d = datosFicha(it); if (!d) return [];
     const fila = (t, v) => v ? [h("dt", null, t), h("dd", null, v)] : [];
     return [...fila("Contacto", [d.refNombre, d.refVinculo ? "(" + d.refVinculo + ")" : "", d.refTelefono].filter(Boolean).join(" ")),
       ...fila("Teléfono", d.telefono), ...fila("Prestador de salud", [d.prestador === "Otro" ? d.prestadorOtro : d.prestador, d.medico ? "· " + d.medico : ""].filter(Boolean).join(" "))];
   };
   const meds = () => {
-    const dFicha = datosFicha(it), deIngreso = dFicha && String(dFicha.medicacion || "").trim()
+    const dFicha = admin ? datosFicha(it) : null, deIngreso = dFicha && String(dFicha.medicacion || "").trim()
       ? h("div", { class: "banner", style: { marginBottom: "10px" } }, h("b", null, "En la ficha de ingreso dice: "), dFicha.medicacion) : null;
     if (!admin || it.estado !== "activo") return h("div", null, deIngreso, h("dl", { class: "datos" }, TOMAS.map(([k, n]) => [h("dt", null, n), h("dd", { class: "dosis" }, it.meds?.[k] || "—")])));
     const f = h("form", { onsubmit: e => { e.preventDefault();
@@ -152,10 +155,34 @@ export function ficha(it, pest = "datos") {
         c.sal ? h("button", { class: "btn", onclick: () => { it.noSalio = iso(c.sal); store.guardar("internos", it, { accion: "No salió", detalle: it.nombre + " " + fd(c.sal) }); toast("Marcado: no salió"); p.cerrar(); } }, "No salió") : null,
         h("button", { class: "btn", onclick: () => { p.cerrar(); salidaAMano(it); } }, "📅 Poner salida a mano")) : null);
   };
+  /* Historial: todo lo que pasó con esta persona, venga de donde venga (Bitácora, Médicos, Medicación, Salidas, Mensualidad, cambios) */
   const historial = () => {
-    const regs = store.lista("registro").filter(x => x.internoId === it.id).slice(0, 60);
-    return regs.length ? h("ul", { class: "lim" }, regs.map(x => h("li", null, h("span", { class: "small mut num" }, new Date(x.fecha).toLocaleString("es-UY", { dateStyle: "short", timeStyle: "short" })), h("span", null, x.accion + (x.detalle ? ": " + x.detalle : "")), h("span", { class: "spacer" }), h("span", { class: "small mut" }, x.usuario))))
-      : h("p", { class: "mut" }, "Todavía no hay cambios anotados para este interno en la app nueva.");
+    const ev = [], add = (fecha, ic, tipo, txt, sub) => { if (fecha) ev.push({ fecha: String(fecha), ic, tipo, txt, sub: sub || "" }); };
+    add(it.ingreso, "➕", "estado", "Ingresó (" + (it.tipo || "") + ")");
+    if (it.egreso) add(it.egreso.fecha, "➖", "estado", "Egreso: " + it.egreso.motivo, it.egreso.nota);
+    if (it.destallo) { add(it.destallo.desde, "🤝", "estado", "Empezó el Destallo"); if (it.destallo.hasta) add(it.destallo.hasta, "🤝", "estado", "Terminó el Destallo", it.destallo.motivo); }
+    store.lista("bitacora").filter(n => n.internoId === it.id && !n.anulado).forEach(n => add(n.fecha, n.tipo === "urgente" ? "⚠" : n.tipo === "familiar" ? "📞" : "📝", "bitacora", n.texto, n.quien));
+    store.lista("turnos").filter(t => t.internoId === it.id).forEach(t => add(t.fecha + (t.hora ? "T" + t.hora : ""), "🩺", "medicos",
+      "Médico" + (t.especialidad ? " · " + t.especialidad : "") + (t.lugar ? " · " + t.lugar : "") + " — " + ({ pendiente: "pendiente", fue: "fue", nofue: "no fue", cancelado: "cancelado" })[t.estado],
+      t.resultado || ""));
+    store.lista("entregas").filter(e => e.internoId === it.id && e.estado === "no").forEach(e => add(e.fecha + "T" + (e.hora || "12:00"), "💊", "meds", "No tomó la medicación (" + e.toma + ")", e.motivo || ""));
+    const hoyIso = iso(hoy0());
+    c.evs.filter(e => iso(e.d) <= hoyIso && (it.estado === "activo" || (it.egreso && e.d <= parse(it.egreso.fecha))))
+      .forEach(e => add(iso(e.d), "🚪", "salidas", "Salida " + e.n + (e.man ? " (puesta a mano)" : ""), "vuelve " + fd(e.v)));
+    if (it.noSalio) add(it.noSalio, "🚫", "salidas", "No salió");
+    store.lista("mensualidad").filter(m => m.internoId === it.id).forEach(m => add(m.tildado, m.tipo === "MIDES" ? "🏛" : "💵", "plata", m.tipo === "MIDES" ? "MIDES: avisado (" + m.mes + ")" : "Pagó la mensualidad (" + m.mes + ")", m.por));
+    store.lista("registro").filter(x => x.internoId === it.id && !/^Bitácora$|Mensualidad pagada|MIDES: avisado/.test(x.accion))
+      .forEach(x => add(x.fecha, "✎", "cambios", x.accion + (x.detalle ? ": " + x.detalle : ""), x.usuario));
+    ev.sort((a, b) => b.fecha.localeCompare(a.fecha));
+    const FIL = [["", "Todo"], ["bitacora", "📝 Bitácora"], ["medicos", "🩺 Médicos"], ["meds", "💊 Medicación"], ["salidas", "🚪 Salidas"], ["plata", "💵 Pagos"], ["cambios", "✎ Cambios"]];
+    const caja = h("div"), lista = h("div");
+    const dibujar = () => { const vs = ev.filter(e => !filtroH || e.tipo === filtroH || (filtroH === "cambios" && e.tipo === "estado"));
+      lista.replaceChildren(vs.length ? h("ul", { class: "lim" }, vs.slice(0, 300).map(e => h("li", { style: { alignItems: "flex-start" } },
+        h("span", { style: { width: "22px" } }, e.ic),
+        h("div", { style: { flex: 1 } }, h("div", null, e.txt), h("div", { class: "small mut" }, fechaHist(e.fecha) + (e.sub ? " · " + e.sub : "")))))) : h("p", { class: "mut" }, "Nada para mostrar."));
+      chips.replaceChildren(...FIL.map(([k, n]) => h("button", { class: "chip" + (filtroH === k ? " on" : ""), onclick: () => { filtroH = k; dibujar(); } }, n))); };
+    const chips = h("div", { class: "chips" });
+    caja.append(chips, lista); dibujar(); return caja;
   };
   pintar(pest);
 }

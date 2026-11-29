@@ -47,9 +47,14 @@ service cloud.firestore {
       allow update: if admin() || (aprobado() && permiso('sacar') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock']));
     }
     // Todo lo demás (internos, medicación, cuartos, médicos, ajustes, registro...)
+    // Información sensible: fichas de ingreso (salud, familia), registro de cambios y pagos → solo Admin y Dueño
+    match /fichas/{id} { allow read: if admin(); }
+    match /borradores/{id} { allow read: if admin(); }
+    match /mensualidad/{id} { allow read: if admin(); }
+    match /registro/{id} { allow read: if admin(); }
     match /{col}/{id} {
-      allow read: if aprobado();
-      allow write: if admin() && col != 'usuarios';
+      allow read: if aprobado() && !(col in ['fichas', 'borradores', 'mensualidad', 'registro']);
+      allow write: if admin() && !(col in ['usuarios', 'registro']);   // el registro no se cambia ni se borra
     }
   }
 }

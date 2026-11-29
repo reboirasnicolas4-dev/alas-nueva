@@ -1,7 +1,7 @@
 import { h, hoja, toast, confirmar, avatar, campo, nombreCorto, DIAS, MESES } from "../ui.js";
 import * as store from "../data/store.js";
 import { hoy0, iso, parse, days, fd, addD, porIngreso } from "../logic/fechas.js";
-import { activos } from "./internos.js";
+import { activos, calc } from "./internos.js";
 
 // Igual que la app de Médicos actual: viáticos, estados y lo que hay que llevar
 export const VIA = { sin: "💸 Falta pedir", pedido: "⏳ Pedido a la familia", recibido: "✅ Plata recibida", no: "No precisa" };
@@ -124,8 +124,14 @@ function detalle(t) {
 export function formTurno(t, base) {
   const nuevo = !t; t = t || Object.assign({ internoId: "", nombre: "", fecha: iso(addD(hoy0(), 7)), hora: "", lugar: "", especialidad: "", acompana: "", medio: "", sale: "", lleva: ["Cédula", "Carné de salud"], monto: "", familia: "", telefono: "", viatico: "sin", estado: "pendiente", notas: "" }, base || {});
   const ints = activos();
-  const f = h("form", { onsubmit: e => { e.preventDefault(); const el = f.elements;
+  const f = h("form", { onsubmit: async e => { e.preventDefault(); const el = f.elements;
     const i = ints.find(x => x.id === el.interno.value); if (!i) { toast("Elegí el interno"); return; }
+    // conectado con Salidas: avisa si ese día va a estar de salida
+    const dia = parse(el.fecha.value), sal = calc(i).evs.find(x => dia >= x.d && dia <= x.v);
+    if (sal && !f.dataset.ok && !await confirmar("Ese día está de salida", nombreCorto(i.nombre) + " sale el " + fd(sal.d) + " y vuelve el " + fd(sal.v) + ". ¿Guardás el turno igual?", { si: "Guardar igual" })) return;
+    // sin duplicar: mismo interno, mismo día, otro turno pendiente
+    const dup = nuevo && store.lista("turnos").find(x => x.internoId === i.id && x.fecha === el.fecha.value && x.estado === "pendiente");
+    if (dup && !await confirmar("Ya hay un turno ese día", nombreCorto(i.nombre) + " ya tiene un turno el " + fd(dia) + (dup.especialidad ? " (" + dup.especialidad + ")" : "") + ". ¿Es otro turno distinto?", { si: "Sí, es otro" })) return;
     Object.assign(t, { internoId: i.id, nombre: i.nombre, fecha: el.fecha.value, hora: el.hora.value, lugar: el.lugar.value.trim(), especialidad: el.esp.value.trim(),
       monto: el.monto.value.replace(/\D/g, ""), familia: el.familia.value.trim(), telefono: el.tel.value.trim(), notas: el.notas.value.trim(),
       viatico: el.noprecisa.checked ? "no" : (t.viatico === "no" ? "sin" : t.viatico) });

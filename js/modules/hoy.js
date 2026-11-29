@@ -5,6 +5,10 @@ import { activos, calc, ficha } from "./internos.js";
 import { cuenta } from "./medicacion.js";
 import { tomaPorHora } from "../logic/fechas.js";
 import { pendientesMensualidad } from "./mensual.js";
+import { falta } from "./medicos.js";
+import { fichaDe } from "./internos.js";
+import { lugarDe } from "../logic/cuartos.js";
+import { iso, parse } from "../logic/fechas.js";
 
 export function vistaHoy(cont, { ir }) {
   const hoy = hoy0(), u = store.usuario();
@@ -27,6 +31,24 @@ export function vistaHoy(cont, { ir }) {
   const mens = store.puede("editar") ? pendientesMensualidad() : [];
   const txtMens = x => x.mides ? "MIDES: cumple fecha " + (x.d === 0 ? "hoy" : x.d < 0 ? "(hace " + (-x.d) + " d, falta avisar)" : cuando(x.d))
     : "paga " + (x.d === 0 ? "hoy" : x.d < 0 ? "· atrasado " + (-x.d) + " d" : cuando(x.d));
+  /* ---- Para atender: alertas que salen de lo anotado en las otras secciones ---- */
+  const admin = store.puede("editar"), hIso = iso(hoy), ids = new Set(lis.map(x => x.i.id)), porId = id => lis.find(x => x.i.id === id)?.i;
+  const alertas = [];
+  const hace48 = new Date(Date.now() - 48 * 3600e3).toISOString();
+  store.lista("bitacora").filter(n => n.tipo === "urgente" && !n.anulado && n.fecha >= hace48 && ids.has(n.internoId)).sort((a, b) => b.fecha.localeCompare(a.fecha))
+    .forEach(n => alertas.push({ ic: "⚠", i: porId(n.internoId), txt: n.texto.slice(0, 90), ir: () => ir("bitacora") }));
+  const ents = store.lista("entregas").filter(e => ids.has(e.internoId) && e.fecha >= iso(addD(hoy, -7)));
+  const ultima = {}; ents.slice().sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)).forEach(e => { ultima[e.internoId + "|" + e.toma] = e; });
+  Object.values(ultima).filter(e => e.estado === "no" && /termin/i.test(e.motivo || "")).forEach(e => alertas.push({ ic: "💊", i: porId(e.internoId), txt: "Se le terminó la medicación (" + e.toma + "): hay que reponerla", ir: () => ir("medicacion") }));
+  const noTomo = {}; ents.filter(e => e.estado === "no" && e.fecha >= iso(addD(hoy, -3)) && !/termin/i.test(e.motivo || "")).forEach(e => { noTomo[e.internoId] = (noTomo[e.internoId] || 0) + 1; });
+  Object.entries(noTomo).filter(([, n]) => n >= 2).forEach(([id, n]) => alertas.push({ ic: "💊", i: porId(id), txt: "No tomó la medicación " + n + " veces en 3 días", ir: () => ficha(porId(id), "historial") }));
+  if (admin) {
+    lis.filter(({ i }) => !lugarDe(store.buscar("cuartos", i.id))).forEach(({ i }) => alertas.push({ ic: "🛏", i, txt: "No tiene cama asignada", ir: () => ir("cuartos") }));
+    if (store.enModo() === "nube") lis.filter(({ i }) => !fichaDe(i)).forEach(({ i }) => alertas.push({ ic: "📋", i, txt: "No tiene ficha de ingreso guardada", ir: () => ficha(i) }));
+  }
+  const turnos = store.lista("turnos").filter(t => t.estado === "pendiente" && ids.has(t.internoId) && t.fecha >= hIso && t.fecha <= iso(addD(hoy, 7))).sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora));
+  const ayerSinAnotar = store.lista("turnos").filter(t => t.estado === "pendiente" && ids.has(t.internoId) && t.fecha < hIso);
+  ayerSinAnotar.forEach(t => alertas.push({ ic: "❔", i: porId(t.internoId), txt: "¿Fue al médico el " + fd(parse(t.fecha)) + "? Anotá cómo le fue", ir: () => ir("medicos") }));
   const pct = ct.tot ? ct.hechas / ct.tot : 0;
   cont.append(
     h("p", { class: "mut", style: { margin: "0 0 2px" } }, "Hola, " + u.nombre.split(" ")[0]),
@@ -41,6 +63,10 @@ export function vistaHoy(cont, { ir }) {
       h("div", { class: "kpi" }, h("b", null, afuera.length), h("span", null, "de salida")),
       h("div", { class: "kpi" }, h("b", null, salen.filter(x => x.ds <= 1).length), h("span", null, "salen hoy o mañana")),
       h("div", { class: "kpi" }, h("b", null, terminan.length), h("span", null, "terminan en 10 días"))),
+    alertas.length ? h("div", { class: "card", style: { borderColor: "var(--warn)", marginBottom: "12px" } }, h("h3", null, "⚠ Para atender (" + alertas.length + ")"),
+      h("ul", { class: "lim" }, alertas.slice(0, 15).map(a => h("li", null, h("button", { class: "int", style: { border: 0, padding: "2px 0", background: "none", textAlign: "left" }, onclick: a.ir },
+        h("span", { style: { width: "22px" } }, a.ic), h("div", null, h("b", null, a.i ? nombreCorto(a.i.nombre) : ""), h("div", { class: "small mut" }, a.txt)))))),
+      alertas.length > 15 ? h("p", { class: "small mut" }, "y " + (alertas.length - 15) + " más…") : null) : null,
     h("div", { class: "grid" },
       h("div", { class: "card", style: { cursor: "pointer" }, onclick: () => ir("medicacion") },
         h("div", { class: "row" },
@@ -53,6 +79,9 @@ export function vistaHoy(cont, { ir }) {
         salen.length ? h("ul", { class: "lim" }, salen.map(({ i, e, ds }) => persona(i, cuando(ds) + (i.horaSal && ds === days(hoy, e.d) ? " · " + i.horaSal : "")))) : h("p", { class: "mut" }, "Nadie sale esta semana.")),
       h("div", { class: "card" }, h("h3", null, "🏁 Terminan pronto"),
         terminan.length ? h("ul", { class: "lim" }, terminan.map(({ i, c }) => persona(i, fd(c.fin)))) : h("p", { class: "mut" }, "Nadie termina en los próximos 10 días.")),
+      h("div", { class: "card" }, h("h3", { style: { cursor: "pointer" }, onclick: () => ir("medicos") }, "🩺 Médicos esta semana ›"),
+        turnos.length ? h("ul", { class: "lim" }, turnos.map(t => { const fl = falta(t, hoy), i = porId(t.internoId);
+          return persona(i, cuando(days(hoy, parse(t.fecha))) + (t.hora ? " " + t.hora : "") + (fl.length ? " · ⚠ falta " + fl.length : " · ✅")); })) : h("p", { class: "mut" }, "No hay médicos en los próximos 7 días.")),
       store.puede("editar") ? h("div", { class: "card" }, h("h3", { style: { cursor: "pointer" }, onclick: () => ir("mas", "mensualidad") }, "💵 Mensualidad y MIDES ›"),
         mens.length ? h("ul", { class: "lim" }, mens.map(x => persona(x.i, txtMens(x)))) : h("p", { class: "mut" }, "Nadie debe ni le toca en los próximos 3 días.")) : null));
 }
