@@ -4,6 +4,8 @@ import { fd, parse, porIngreso, iso, hoy0 } from "../logic/fechas.js";
 import { ficha } from "./internos.js";
 import { salir, VERSION } from "../app.js";
 import { mensualidad, planilla } from "./mensual.js";
+import { vistaSeguridad } from "../bloqueo.js";
+import { vistaAvisos } from "../avisos.js";
 
 const SECCIONES = [
   ["ficha", "📋", "Ficha de ingreso", "Nueva ficha, fichas guardadas, imprimir (igual a la de papel)", "editar"],
@@ -14,13 +16,15 @@ const SECCIONES = [
   ["registro", "🕘", "Registro", "Quién cambió qué y cuándo"],
   ["ajustes", "⚙", "Ajustes", "Tratamiento, salidas, fechas especiales, motivos", "editar"],
   ["usuarios", "👤", "Usuarios", "Pedidos de usuario, roles y permisos", "dueno"],
+  ["avisos", "🔔", "Avisos al celular", "Salidas, médicos, urgentes y resumen"],
+  ["seguridad", "🔒", "PIN y huella", "Abrir la app en este aparato sin contraseña"],
   ["apariencia", "🌓", "Apariencia", "Clara, oscura o como el celular"]
 ];
 
 export function vistaMas(cont, { sub, ir }) {
   const s = SECCIONES.find(x => x[0] === sub);
   if (sub === "ficha") { abrirFicha(); return; }
-  if (s) { cont.append(h("button", { class: "btn chico", style: { marginBottom: "12px" }, onclick: () => ir("mas") }, "‹ Más")); ({ egresados, destallo, registro, ajustes, usuarios, apariencia, mensualidad, planilla })[s[0]](cont); return; }
+  if (s) { cont.append(h("button", { class: "btn chico", style: { marginBottom: "12px" }, onclick: () => ir("mas") }, "‹ Más")); ({ egresados, destallo, registro, ajustes, usuarios, apariencia, mensualidad, planilla, avisos: vistaAvisos, seguridad: c => vistaSeguridad(c, store.usuario().nombre) })[s[0]](cont); return; }
   cont.append(h("h1", { style: { marginBottom: "12px" } }, "Más"),
     h("div", { class: "lista" }, SECCIONES.filter(x => !x[4] || (x[4] === "dueno" ? store.esDueno() : store.puede(x[4]))).map(([id, ic, n, d]) =>
       h("button", { class: "int", onclick: () => id === "ficha" ? abrirFicha() : ir("mas", id) }, h("div", { class: "av", style: { background: "var(--card2)", color: "var(--ink)" } }, ic),

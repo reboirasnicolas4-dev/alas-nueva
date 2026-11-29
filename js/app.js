@@ -8,8 +8,9 @@ import { vistaMedicos } from "./modules/medicos.js";
 import { vistaCuartos } from "./modules/cuartos.js";
 import { vistaDespensa } from "./modules/despensa.js";
 import { vistaBitacora } from "./modules/bitacora.js";
+import { proteger } from "./bloqueo.js";
 
-export const VERSION = "0.5.0";
+export const VERSION = "0.6.0";
 
 // Módulos de la app. Los que tienen "pronto" se construyen en las próximas etapas.
 const MODULOS = [
@@ -160,6 +161,7 @@ async function arrancar() {
     $("#app").replaceChildren(h("p", { class: "vacio" }, "Cargando los datos…"));
     await store.iniciarNube(nube);
     armar();
+    proteger(() => { store.cortarNube(); nube.salir(); });
   });
 }
 export const repintar = () => pintar();

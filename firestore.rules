@@ -33,6 +33,12 @@ service cloud.firestore {
       allow create: if aprobado();
       allow update: if admin() || (aprobado() && request.resource.data.get('anulado', '') == resource.data.get('anulado', ''));
     }
+    // Aparatos que reciben avisos: cada uno guarda el suyo
+    match /dispositivos/{id} {
+      allow create, update: if aprobado() && request.resource.data.uid == request.auth.uid;
+      allow delete: if signed() && (resource.data.uid == request.auth.uid || esDueno());
+      allow read: if esDueno();
+    }
     // Despensa: permiso especial "solo sacar" para quien no es Admin
     match /movimientos/{id} {
       allow create: if admin() || (aprobado() && permiso('sacar') && request.resource.data.tipo == 'Salida');
