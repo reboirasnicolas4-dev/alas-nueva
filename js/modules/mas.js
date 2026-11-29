@@ -3,8 +3,12 @@ import * as store from "../data/store.js";
 import { fd, parse, porIngreso, iso, hoy0 } from "../logic/fechas.js";
 import { ficha } from "./internos.js";
 import { salir, VERSION } from "../app.js";
+import { mensualidad, planilla } from "./mensual.js";
 
 const SECCIONES = [
+  ["ficha", "📋", "Ficha de ingreso", "Nueva ficha, fichas guardadas, imprimir (igual a la de papel)", "editar"],
+  ["mensualidad", "📅", "Mensualidad", "Tildar por mes quién pagó"],
+  ["planilla", "🖨️", "Planilla de suministros", "Medicación del mes para imprimir"],
   ["egresados", "🎓", "Egresados", "Los que ya se fueron, con su historial"],
   ["destallo", "🤝", "Destallo", "Los que están haciendo el destallo"],
   ["registro", "🕘", "Registro", "Quién cambió qué y cuándo"],
@@ -15,10 +19,11 @@ const SECCIONES = [
 
 export function vistaMas(cont, { sub, ir }) {
   const s = SECCIONES.find(x => x[0] === sub);
-  if (s) { cont.append(h("button", { class: "btn chico", style: { marginBottom: "12px" }, onclick: () => ir("mas") }, "‹ Más")); ({ egresados, destallo, registro, ajustes, usuarios, apariencia })[s[0]](cont); return; }
+  if (sub === "ficha") { abrirFicha(); return; }
+  if (s) { cont.append(h("button", { class: "btn chico", style: { marginBottom: "12px" }, onclick: () => ir("mas") }, "‹ Más")); ({ egresados, destallo, registro, ajustes, usuarios, apariencia, mensualidad, planilla })[s[0]](cont); return; }
   cont.append(h("h1", { style: { marginBottom: "12px" } }, "Más"),
     h("div", { class: "lista" }, SECCIONES.filter(x => !x[4] || (x[4] === "dueno" ? store.esDueno() : store.puede(x[4]))).map(([id, ic, n, d]) =>
-      h("button", { class: "int", onclick: () => ir("mas", id) }, h("div", { class: "av", style: { background: "var(--card2)", color: "var(--ink)" } }, ic),
+      h("button", { class: "int", onclick: () => id === "ficha" ? abrirFicha() : ir("mas", id) }, h("div", { class: "av", style: { background: "var(--card2)", color: "var(--ink)" } }, ic),
         h("div", null, h("div", { class: "nom" }, n), h("div", { class: "det" }, d)), h("span", { class: "der mut" }, "›")))),
     h("div", { class: "card", style: { marginTop: "16px" } },
       h("p", { class: "small mut", style: { marginTop: 0 } }, (store.enModo() === "prueba" ? "Modo prueba · los datos son inventados" : "Conectada a la base nueva (Alas v2)") + " · versión " + VERSION + " · " + store.usuario().nombre),
@@ -133,4 +138,11 @@ function apariencia(cont) {
   let t = ""; try { t = localStorage.getItem("alas-v2-tema") || ""; } catch (e) {}
   cont.append(h("h1", null, "Apariencia"), h("div", { class: "chips" }, [["", "Como el celular"], ["claro", "Clara"], ["oscuro", "Oscura"]].map(([k, n]) =>
     h("button", { class: "chip" + (t === k ? " on" : ""), onclick: () => { try { k ? localStorage.setItem("alas-v2-tema", k) : localStorage.removeItem("alas-v2-tema"); } catch (e) {} if (k) document.documentElement.dataset.tema = k; else delete document.documentElement.dataset.tema; cont.replaceChildren(); apariencia(cont); } }, n))));
+}
+
+/** Abre la ficha de ingreso (misma ficha que la actual, guardando en la base nueva). Con ced/nom abre la de ese interno. */
+export function abrirFicha(ced, nom) {
+  if (store.enModo() === "prueba") { toast("La ficha de ingreso guarda en la base de verdad: entrá con tu usuario (no en modo prueba)."); return; }
+  try { if (ced || nom) sessionStorage.setItem("alas2-ficha-abrir", JSON.stringify({ ced: ced || "", nom: nom || "" })); } catch (e) {}
+  location.href = "ficha/";
 }

@@ -116,3 +116,5 @@ dl.datos dt{color:var(--mut);font-size:13.5px}dl.datos dd{margin:0}
 
 /* Impresión */
 @media print{header.top,nav.tabs,#toast,.no-print{display:none!important}body{background:#fff;color:#000}.card{border:0}}
+
+.print-cab h1{font-size:18px;margin:8px 0 2px}

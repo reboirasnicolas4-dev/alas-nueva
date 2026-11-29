@@ -9,7 +9,7 @@ import { vistaCuartos } from "./modules/cuartos.js";
 import { vistaDespensa } from "./modules/despensa.js";
 import { vistaBitacora } from "./modules/bitacora.js";
 
-export const VERSION = "0.4.0";
+export const VERSION = "0.5.0";
 
 // Módulos de la app. Los que tienen "pronto" se construyen en las próximas etapas.
 const MODULOS = [

@@ -1,6 +1,7 @@
 import { h, hoja, toast, confirmar, avatar, campo, nombreCorto, TOMAS } from "../ui.js";
 import * as store from "../data/store.js";
 import { calcular, porIngreso, hoy0, fd, iso, parse, addD, days, span } from "../logic/fechas.js";
+import { abrirFicha } from "./mas.js";
 
 let filtro = "todos", texto = "";
 export const activos = () => store.lista("internos").filter(x => x.estado === "activo").sort(porIngreso);
@@ -80,6 +81,7 @@ export function ficha(it, pest = "datos") {
     admin && it.estado === "activo" ? h("div", { class: "row wrap", style: { marginTop: "16px" } },
       h("button", { class: "btn", onclick: () => { p.cerrar(); formInterno(it); } }, "✏️ Cambiar datos"),
       h("button", { class: "btn", onclick: () => { p.cerrar(); egreso(it); } }, "Dar de egreso"),
+      h("button", { class: "btn", onclick: () => abrirFicha(it.cedula, it.nombre) }, "📋 Ficha de ingreso"),
       h("span", { class: "spacer" }),
       h("button", { class: "btn peligro chico", onclick: () => borrarPorError(it, p) }, "Borrar (se cargó por error)")) : null);
   const meds = () => {
