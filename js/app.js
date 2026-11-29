@@ -10,7 +10,7 @@ import { vistaDespensa } from "./modules/despensa.js";
 import { vistaBitacora } from "./modules/bitacora.js";
 import { proteger } from "./bloqueo.js";
 
-export const VERSION = "0.6.0";
+export const VERSION = "0.6.1";
 
 // Módulos de la app. Los que tienen "pronto" se construyen en las próximas etapas.
 const MODULOS = [
@@ -46,6 +46,7 @@ function pantallaEntrar() {
     h("img", { src: "img/logo-256.png", alt: "Alas de Libertad" }),
     h("h1", { style: { marginTop: "12px" } }, "Alas de Libertad"),
     h("p", { class: "mut" }, "Comunidad Terapéutica en Adicciones"),
+    h("p", { style: "display:inline-block;margin:6px auto 0;padding:3px 12px;border-radius:99px;background:#2ea043;color:#fff;font-weight:700;font-size:13px" }, "APP NUEVA · en prueba"),
     h("div", { class: "card" },
       h("div", { class: "banner" }, "Modo prueba: todos los datos son inventados y quedan solo en este aparato."),
       h("p", { class: "small mut" }, "Elegí con qué permiso querés probar:"),
@@ -104,6 +105,7 @@ function pantallaNube(vista = "entrar", msg = "") {
     h("img", { src: "img/logo-256.png", alt: "Alas de Libertad" }),
     h("h1", { style: { marginTop: "12px" } }, "Alas de Libertad"),
     h("p", { class: "mut" }, "Comunidad Terapéutica en Adicciones"),
+    h("p", { style: "display:inline-block;margin:6px auto 0;padding:3px 12px;border-radius:99px;background:#2ea043;color:#fff;font-weight:700;font-size:13px" }, "APP NUEVA · en prueba"),
     h("div", { class: "card" }, caja),
     h("button", { class: "btn chico", style: { marginTop: "14px" }, onclick: () => { try { sessionStorage.setItem("alas-v2-modo", "prueba"); } catch (e) {} location.reload(); } }, "Probar con datos inventados")));
 }
