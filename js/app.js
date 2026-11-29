@@ -1,11 +1,11 @@
-import { h, $ } from "./ui.js";
+import { h, $, campo, toast } from "./ui.js";
 import * as store from "./data/store.js";
 import { vistaHoy } from "./modules/hoy.js";
 import { vistaInternos } from "./modules/internos.js";
 import { vistaMedicacion } from "./modules/medicacion.js";
 import { vistaMas } from "./modules/mas.js";
 
-export const VERSION = "0.1.0";
+export const VERSION = "0.2.0";
 
 // Módulos de la app. Los que tienen "pronto" se construyen en las próximas etapas.
 const MODULOS = [
@@ -45,7 +45,62 @@ function pantallaEntrar() {
       h("div", { class: "banner" }, "Modo prueba: todos los datos son inventados y quedan solo en este aparato."),
       h("p", { class: "small mut" }, "Elegí con qué permiso querés probar:"),
       ...usuarios.map(u => h("button", { class: "btn", style: { width: "100%", marginBottom: "8px", textAlign: "left" }, onclick: () => entrar(u) },
-        h("b", null, u.rol), " · ", h("span", { class: "mut" }, u.nombre))))));
+        h("b", null, u.rol), " · ", h("span", { class: "mut" }, u.nombre))),
+      nube ? h("button", { class: "btn chico", style: { marginTop: "6px" }, onclick: () => { try { sessionStorage.removeItem("alas-v2-modo"); } catch (e) {} location.reload(); } }, "‹ Volver a la app de verdad") : null)));
+}
+
+/* ---------- Entrar con la base de verdad ---------- */
+function pantallaNube(vista = "entrar", msg = "") {
+  const app = $("#app"); app.replaceChildren();
+  const err = h("p", { class: "bad small", role: "alert" }, msg);
+  const ocupado = (f, si) => f.querySelectorAll("button,input").forEach(x => x.disabled = si);
+  const traducir = e => {
+    const c = String(e && e.code || e);
+    if (/invalid-credential|wrong-password|user-not-found|invalid-email/.test(c)) return "Correo o contraseña incorrectos.";
+    if (/too-many-requests/.test(c)) return "Demasiados intentos. Esperá unos minutos y probá de nuevo.";
+    if (/email-already-in-use/.test(c)) return "Ese correo ya tiene usuario. Entrá con tu contraseña.";
+    if (/weak-password/.test(c)) return "La contraseña tiene que tener al menos 6 caracteres.";
+    if (/network/.test(c)) return "No hay conexión a internet.";
+    return "No se pudo: " + c;
+  };
+  let caja;
+  if (vista === "entrar") {
+    const f = h("form", { onsubmit: async e => { e.preventDefault(); ocupado(f, true); err.textContent = "";
+      try { await nube.entrar(f.elements.email.value, f.elements.clave.value); } catch (x) { err.textContent = traducir(x); ocupado(f, false); } } },
+      h("h2", null, "Entrar"),
+      campo("Correo", h("input", { type: "email", name: "email", required: true, autocomplete: "username" })),
+      campo("Contraseña", h("input", { type: "password", name: "clave", required: true, autocomplete: "current-password" })),
+      err, h("button", { class: "btn pri", style: { width: "100%" } }, "Entrar"),
+      h("div", { class: "row wrap", style: { marginTop: "12px", justifyContent: "space-between" } },
+        h("button", { type: "button", class: "btn chico", onclick: () => pantallaNube("crear") }, "Crear usuario"),
+        h("button", { type: "button", class: "btn chico", onclick: async () => { const em = f.elements.email.value; if (!em) { err.textContent = "Escribí tu correo arriba y tocá de nuevo."; return; }
+          try { await nube.olvideClave(em); err.className = "ok small"; err.textContent = "Te mandamos un correo para elegir una contraseña nueva."; } catch (x) { err.textContent = traducir(x); } } }, "Olvidé mi contraseña")));
+    caja = f;
+  } else if (vista === "crear") {
+    const f = h("form", { onsubmit: async e => { e.preventDefault(); err.textContent = "";
+      const el = f.elements; if (el.clave.value !== el.clave2.value) { err.textContent = "Las contraseñas no coinciden."; return; }
+      ocupado(f, true);
+      try { await nube.crearCuenta(el.nombre.value, el.email.value, el.clave.value); } catch (x) { err.textContent = traducir(x); ocupado(f, false); } } },
+      h("h2", null, "Crear usuario"),
+      h("p", { class: "small mut" }, "Cuando lo crees, el administrador lo tiene que aprobar."),
+      campo("Nombre y apellido", h("input", { type: "text", name: "nombre", required: true, autocomplete: "name" })),
+      campo("Correo (va a ser tu usuario)", h("input", { type: "email", name: "email", required: true, autocomplete: "username" })),
+      campo("Elegí tu contraseña (mínimo 6)", h("input", { type: "password", name: "clave", required: true, minlength: 6, autocomplete: "new-password" })),
+      campo("Repetila", h("input", { type: "password", name: "clave2", required: true, minlength: 6, autocomplete: "new-password" })),
+      err, h("button", { class: "btn pri", style: { width: "100%" } }, "Crear usuario"),
+      h("button", { type: "button", class: "btn chico", style: { marginTop: "12px" }, onclick: () => pantallaNube("entrar") }, "‹ Volver a Entrar"));
+    caja = f;
+  } else { // pendiente
+    caja = h("div", null, h("h2", null, "Falta que te aprueben"),
+      h("p", null, "Tu usuario ya está creado. Cuando el administrador lo apruebe, vas a poder entrar."),
+      h("div", { class: "row" }, h("button", { class: "btn", onclick: () => location.reload() }, "Ya me aprobaron"), h("button", { class: "btn", onclick: () => nube.salir() }, "Salir")));
+  }
+  app.append(h("div", { class: "login" },
+    h("img", { src: "img/logo-256.png", alt: "Alas de Libertad" }),
+    h("h1", { style: { marginTop: "12px" } }, "Alas de Libertad"),
+    h("p", { class: "mut" }, "Comunidad Terapéutica en Adicciones"),
+    h("div", { class: "card" }, caja),
+    h("button", { class: "btn chico", style: { marginTop: "14px" }, onclick: () => { try { sessionStorage.setItem("alas-v2-modo", "prueba"); } catch (e) {} location.reload(); } }, "Probar con datos inventados")));
 }
 
 function entrar(u) {
@@ -53,7 +108,10 @@ function entrar(u) {
   try { sessionStorage.setItem("alas-v2-u", u.id); } catch (e) {}
   armar();
 }
-export function salir() { try { sessionStorage.removeItem("alas-v2-u"); } catch (e) {} store.setUsuario(null); pantallaEntrar(); }
+export function salir() {
+  if (store.enModo() === "nube") { store.cortarNube(); store.setUsuario(null); nube.salir(); return; }
+  try { sessionStorage.removeItem("alas-v2-u"); } catch (e) {} store.setUsuario(null); pantallaEntrar();
+}
 
 function armar() {
   const u = store.usuario(), app = $("#app"); app.replaceChildren();
@@ -70,14 +128,35 @@ function armar() {
   pintar();
 }
 
-function arrancar() {
+let nube = null;
+async function arrancar() {
   try { const t = localStorage.getItem("alas-v2-tema"); if (t) document.documentElement.dataset.tema = t; } catch (e) {}
-  store.iniciar();
-  store.alCambiar(() => { if (store.usuario() && !document.querySelector("dialog[open]")) pintar(); });
   window.addEventListener("hashchange", () => { const [a, s] = location.hash.slice(1).split("/"); if (a && (a !== actual || (s || "") !== sub)) { actual = a; sub = s || ""; if (store.usuario()) pintar(); } });
-  let uid = null; try { uid = sessionStorage.getItem("alas-v2-u"); } catch (e) {}
-  const u = uid && store.lista("usuarios").find(x => x.id === uid);
-  if (u) { store.setUsuario(u); armar(); } else pantallaEntrar();
+  store.alCambiar(() => { if (store.usuario() && !document.querySelector("dialog[open]")) pintar(); });
+  store.setAlError(e => { console.error(e); if (/permission/i.test(String(e && e.code || e))) toast("No tenés permiso para cambiar eso."); });
+  let prueba = /[?&]prueba/.test(location.search); try { prueba = prueba || sessionStorage.getItem("alas-v2-modo") === "prueba"; } catch (e) {}
+  if (!prueba) {
+    try { nube = await import("./data/nube.js"); await nube.cargarSDK(); }
+    catch (e) { console.warn("Sin conexión con Firebase; queda el modo prueba", e); nube = null; prueba = true; }
+  }
+  if (prueba) {
+    store.iniciarPrueba();
+    let uid = null; try { uid = sessionStorage.getItem("alas-v2-u"); } catch (e) {}
+    const u = uid && store.lista("usuarios").find(x => x.id === uid);
+    if (u) { store.setUsuario(u); armar(); } else pantallaEntrar();
+    return;
+  }
+  $("#app").replaceChildren(h("p", { class: "vacio" }, "Cargando…"));
+  nube.alCambiarSesion(async user => {
+    if (!user) { store.cortarNube(); store.setUsuario(null); pantallaNube(); return; }
+    let p = null;
+    for (let i = 0; i < 5 && !p; i++) { try { p = await nube.perfil(user.uid); } catch (e) {} if (!p) await new Promise(r => setTimeout(r, 700)); }
+    if (!p || p.rol === "Pendiente") { pantallaNube("pendiente"); return; }
+    store.setUsuario(p);
+    $("#app").replaceChildren(h("p", { class: "vacio" }, "Cargando los datos…"));
+    await store.iniciarNube(nube);
+    armar();
+  });
 }
 export const repintar = () => pintar();
 arrancar();

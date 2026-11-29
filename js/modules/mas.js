@@ -9,7 +9,7 @@ const SECCIONES = [
   ["destallo", "🤝", "Destallo", "Los que están haciendo el destallo"],
   ["registro", "🕘", "Registro", "Quién cambió qué y cuándo"],
   ["ajustes", "⚙", "Ajustes", "Tratamiento, salidas, fechas especiales, motivos", "editar"],
-  ["usuarios", "👤", "Usuarios", "Quién entra y con qué permiso", "dueno"],
+  ["usuarios", "👤", "Usuarios", "Pedidos de usuario, roles y permisos", "dueno"],
   ["apariencia", "🌓", "Apariencia", "Clara, oscura o como el celular"]
 ];
 
@@ -21,9 +21,9 @@ export function vistaMas(cont, { sub, ir }) {
       h("button", { class: "int", onclick: () => ir("mas", id) }, h("div", { class: "av", style: { background: "var(--card2)", color: "var(--ink)" } }, ic),
         h("div", null, h("div", { class: "nom" }, n), h("div", { class: "det" }, d)), h("span", { class: "der mut" }, "›")))),
     h("div", { class: "card", style: { marginTop: "16px" } },
-      h("p", { class: "small mut", style: { marginTop: 0 } }, "Modo prueba · versión " + VERSION + " · los datos son inventados."),
+      h("p", { class: "small mut", style: { marginTop: 0 } }, (store.enModo() === "prueba" ? "Modo prueba · los datos son inventados" : "Conectada a la base nueva (Alas v2)") + " · versión " + VERSION + " · " + store.usuario().nombre),
       h("div", { class: "row wrap" },
-        h("button", { class: "btn", onclick: async () => { if (await confirmar("Volver a empezar", "Se borran los cambios de prueba y vuelven los datos inventados del principio.", { si: "Volver a empezar" })) { store.reiniciarPrueba(); toast("Datos de prueba reiniciados"); } } }, "↺ Reiniciar datos de prueba"),
+        store.enModo() === "prueba" ? h("button", { class: "btn", onclick: async () => { if (await confirmar("Volver a empezar", "Se borran los cambios de prueba y vuelven los datos inventados del principio.", { si: "Volver a empezar" })) { store.reiniciarPrueba(); toast("Datos de prueba reiniciados"); } } }, "↺ Reiniciar datos de prueba") : null,
         h("button", { class: "btn", onclick: salir }, "Salir"))));
 }
 
@@ -103,11 +103,24 @@ function ajustes(cont) {
 }
 
 function usuarios(cont) {
-  const us = store.lista("usuarios");
-  cont.append(h("h1", null, "Usuarios"), h("p", { class: "mut" }, "En la versión conectada, cada persona pide su usuario desde la pantalla de entrar y vos lo aprobás acá."),
-    h("div", { class: "lista" }, us.map(u => h("div", { class: "int", style: { cursor: "default" } }, avatar(u), h("div", null, h("div", { class: "nom" }, u.nombre), h("div", { class: "det" }, u.email)),
-      h("select", { class: "der", style: { width: "auto" }, disabled: u.rol === "Dueño", onchange: e => { u.rol = e.target.value; store.guardar("usuarios", u, { accion: "Cambió rol", detalle: u.nombre + " → " + u.rol }); toast("Rol cambiado"); } },
-        (u.rol === "Dueño" ? ["Dueño"] : ["Admin", "Usuario"]).map(r => h("option", { selected: u.rol === r }, r)))))));
+  const us = store.lista("usuarios"), prueba = store.enModo() === "prueba";
+  const pend = us.filter(u => u.rol === "Pendiente"), resto = us.filter(u => u.rol !== "Pendiente").sort((a, b) => (a.rol === "Dueño" ? -1 : 0) - (b.rol === "Dueño" ? -1 : 0) || String(a.nombre).localeCompare(b.nombre, "es"));
+  const fila = (u, extra) => h("div", { class: "int", style: { cursor: "default", flexWrap: "wrap" } }, avatar(u), h("div", null, h("div", { class: "nom" }, u.nombre), h("div", { class: "det" }, u.email)), h("span", { class: "spacer" }), extra);
+  const aprobar = (u, rol) => { u.rol = rol; store.guardar("usuarios", u, { accion: "Aprobó usuario", detalle: u.nombre + " como " + rol }); toast(u.nombre + " ya puede entrar como " + rol); };
+  const rechazar = async u => { if (await confirmar("Rechazar a " + u.nombre, "No va a poder entrar. Si se equivocó, puede pedir usuario de nuevo.", { si: "Rechazar", peligro: true })) store.borrar("usuarios", u.id, { accion: "Rechazó usuario", detalle: u.nombre }); };
+  cont.append(h("h1", null, "Usuarios"),
+    h("p", { class: "mut" }, prueba ? "En modo prueba los usuarios son inventados." : "Cada persona crea su usuario desde la pantalla de entrar, y vos lo aprobás acá."),
+    pend.length ? h("div", { class: "card" }, h("h3", null, "👤 Piden usuario (" + pend.length + ")"),
+      h("div", { class: "lista", style: { marginTop: "8px" } }, pend.map(u => fila(u, h("div", { class: "row wrap" },
+        h("button", { class: "btn chico", onclick: () => rechazar(u) }, "Rechazar"),
+        h("button", { class: "btn chico", onclick: () => aprobar(u, "Usuario") }, "Aprobar: solo mira"),
+        h("button", { class: "btn chico pri", onclick: () => aprobar(u, "Admin") }, "Aprobar: Admin")))))) : null,
+    h("div", { class: "lista" }, resto.map(u => fila(u, h("div", { class: "row wrap" },
+      u.rol !== "Dueño" && u.rol !== "Admin" ? h("label", { class: "row small", title: "Puede sacar cosas de la Despensa aunque no sea Admin" },
+        h("input", { type: "checkbox", checked: (u.permisos || []).includes("sacar"), onchange: e => { u.permisos = e.target.checked ? ["sacar"] : []; store.guardar("usuarios", u, { accion: "Cambió permisos", detalle: u.nombre + (e.target.checked ? ": puede sacar de la Despensa" : ": sin permisos especiales") }); } }), "Saca de Despensa") : null,
+      h("select", { style: { width: "auto" }, disabled: u.rol === "Dueño", onchange: e => { u.rol = e.target.value; store.guardar("usuarios", u, { accion: "Cambió rol", detalle: u.nombre + " → " + u.rol }); toast("Rol cambiado"); } },
+        (u.rol === "Dueño" ? ["Dueño"] : ["Admin", "Usuario"]).map(r => h("option", { selected: u.rol === r }, r))),
+      u.rol !== "Dueño" ? h("button", { class: "btn chico peligro", title: "Quitar el acceso", onclick: () => rechazar(u) }, "Quitar") : null)))));
 }
 
 function apariencia(cont) {

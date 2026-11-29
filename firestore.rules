@@ -1,0 +1,42 @@
+rules_version = '2';
+// Reglas de seguridad de la base de Alas v2.
+// - Nadie entra sin usuario. Un usuario nuevo queda "Pendiente" hasta que el Dueño lo aprueba.
+// - Admin (y Dueño): cargan y cambian. Usuario: solo mira (en Bitácora también puede anotar).
+// - Solo el Dueño cambia roles de usuarios.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function esDueno() { return signed() && request.auth.token.email == 'reboirasnicolas4@gmail.com'; }
+    function perfil() { return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data; }
+    function existe() { return exists(/databases/$(database)/documents/usuarios/$(request.auth.uid)); }
+    function rol() { return signed() && existe() ? perfil().rol : ''; }
+    function aprobado() { return esDueno() || rol() in ['Admin', 'Usuario']; }
+    function admin() { return esDueno() || rol() == 'Admin'; }
+    function permiso(p) { return signed() && existe() && p in perfil().get('permisos', []); }
+
+    match /usuarios/{uid} {
+      allow read: if signed() && (request.auth.uid == uid || aprobado());
+      allow create: if signed() && request.auth.uid == uid
+        && request.resource.data.rol == (esDueno() ? 'Dueño' : 'Pendiente')
+        && request.resource.data.email == request.auth.token.email;
+      allow update, delete: if esDueno();
+    }
+    // Bitácora: todo el equipo anota; corregir o anular, solo Admin
+    match /bitacora/{id} {
+      allow read, create: if aprobado();
+      allow update, delete: if admin();
+    }
+    // Despensa: permiso especial "solo sacar" para quien no es Admin
+    match /movimientos/{id} {
+      allow create: if admin() || (aprobado() && permiso('sacar') && request.resource.data.tipo == 'Salida');
+    }
+    match /productos/{id} {
+      allow update: if admin() || (aprobado() && permiso('sacar') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock']));
+    }
+    // Todo lo demás (internos, medicación, cuartos, médicos, ajustes, registro...)
+    match /{col}/{id} {
+      allow read: if aprobado();
+      allow write: if admin() && col != 'usuarios';
+    }
+  }
+}

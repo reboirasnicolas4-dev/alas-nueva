@@ -1,33 +1,49 @@
-// Datos de la app. Hoy funciona en "modo prueba" (datos inventados guardados en este aparato).
-// Cuando se conecte el proyecto de Firebase nuevo, se cambia este archivo por la versión con
-// Firestore, con las mismas funciones: el resto de la app no cambia.
+// Datos de la app. Dos modos con las mismas funciones:
+//  - "prueba": datos inventados guardados solo en este aparato.
+//  - "nube": base de datos del proyecto nuevo de Firebase (alas-v2), en tiempo real y sin señal.
 import { DEFAULT_REGLAS } from "../logic/fechas.js";
 import { datosDePrueba } from "./demo.js";
 
 const CLAVE = "alas-v2-prueba";
-const COLECCIONES = ["internos", "entregas", "registro", "usuarios", "cuartos", "turnos", "productos", "movimientos", "bitacora", "tareas", "fichas", "mensualidad"];
+export const COLECCIONES = ["internos", "entregas", "registro", "usuarios", "cuartos", "turnos", "productos", "movimientos", "bitacora", "tareas", "fichas", "mensualidad", "ajustes"];
 
-let db = null, memoria = null;
+let db = null, memoria = null, modo = "prueba", nube = null, cortes = [];
 const oyentes = new Set();
+let alError = e => console.error(e);
+export const setAlError = f => { alError = f; };
+export const enModo = () => modo;
 
-function leer() {
-  try { const t = localStorage.getItem(CLAVE); if (t) return JSON.parse(t); } catch (e) { /* sin almacenamiento: queda en memoria */ }
-  return memoria;
-}
-function grabar() {
-  memoria = db;
-  try { localStorage.setItem(CLAVE, JSON.stringify(db)); } catch (e) { /* idem */ }
-}
+function leer() { try { const t = localStorage.getItem(CLAVE); if (t) return JSON.parse(t); } catch (e) {} return memoria; }
+function grabar() { if (modo !== "prueba") return; memoria = db; try { localStorage.setItem(CLAVE, JSON.stringify(db)); } catch (e) {} }
+const vacio = () => { const o = {}; COLECCIONES.forEach(c => o[c] = []); o.ajustes = Object.assign({}, DEFAULT_REGLAS); return o; };
 
-export function iniciar() {
-  db = leer();
+export function iniciarPrueba() {
+  modo = "prueba"; db = leer();
   if (!db || db.version !== 1) { db = datosDePrueba(); db.version = 1; grabar(); }
-  for (const c of COLECCIONES) db[c] = db[c] || [];
-  db.ajustes = Object.assign({}, DEFAULT_REGLAS, db.ajustes || {});
-  try { window.addEventListener("storage", e => { if (e.key === CLAVE) { db = leer(); avisar(); } }); } catch (e) {}
+  for (const c of COLECCIONES) if (c !== "ajustes") db[c] = db[c] || [];
+  db.ajustes = Object.assign({}, DEFAULT_REGLAS, Array.isArray(db.ajustes) ? {} : db.ajustes || {});
+  try { window.addEventListener("storage", e => { if (e.key === CLAVE && modo === "prueba") { db = leer(); avisar(); } }); } catch (e) {}
 }
 
-export function reiniciarPrueba() { db = datosDePrueba(); db.version = 1; grabar(); avisar(); }
+/** Modo nube: se llama después de entrar con un usuario aprobado */
+export function iniciarNube(modNube) {
+  modo = "nube"; nube = modNube; db = vacio(); cortes.forEach(f => f()); cortes = [];
+  const cargadas = new Set();
+  return new Promise(res => {
+    for (const c of COLECCIONES) {
+      cortes.push(nube.escuchar(c, docs => {
+        if (c === "ajustes") db.ajustes = Object.assign({}, DEFAULT_REGLAS, docs.find(d => d.id === "reglas") || {});
+        else db[c] = docs;
+        cargadas.add(c); if (cargadas.size === COLECCIONES.length) res();
+        avisar();
+      }, e => { cargadas.add(c); if (cargadas.size === COLECCIONES.length) res(); alError(e); }));
+    }
+    setTimeout(res, 8000); // sin señal: arranca con lo que tenga guardado
+  });
+}
+export function cortarNube() { cortes.forEach(f => f()); cortes = []; }
+
+export function reiniciarPrueba() { if (modo !== "prueba") return; db = datosDePrueba(); db.version = 1; grabar(); avisar(); }
 
 const avisar = () => oyentes.forEach(f => { try { f(); } catch (e) { console.error(e); } });
 export const alCambiar = f => (oyentes.add(f), () => oyentes.delete(f));
@@ -41,9 +57,13 @@ let usuarioActual = null;
 export const usuario = () => usuarioActual;
 export const setUsuario = u => { usuarioActual = u; };
 
+const enviar = (p) => { if (modo === "nube") p().catch(alError); };
+
 function anotar(accion, internoId, detalle) {
-  db.registro.unshift({ id: nuevoId("r"), fecha: new Date().toISOString(), usuario: usuarioActual?.nombre || "?", accion, internoId: internoId || "", detalle: detalle || "" });
+  const r = { id: nuevoId("r"), fecha: new Date().toISOString(), usuario: usuarioActual?.nombre || "?", email: usuarioActual?.email || "", accion, internoId: internoId || "", detalle: detalle || "" };
+  db.registro.unshift(r);
   if (db.registro.length > 3000) db.registro.length = 3000;
+  enviar(() => nube.escribir("registro", r));
 }
 
 /** Guarda (crea o cambia) un registro y deja constancia en Registro */
@@ -51,18 +71,23 @@ export function guardar(col, obj, { accion, detalle, internoId } = {}) {
   if (!obj.id) obj.id = nuevoId(col.slice(0, 1));
   const i = db[col].findIndex(x => x.id === obj.id);
   if (i >= 0) db[col][i] = obj; else db[col].push(obj);
+  enviar(() => nube.escribir(col, obj));
   if (accion) anotar(accion, internoId ?? (col === "internos" ? obj.id : ""), detalle);
   grabar(); avisar();
   return obj;
 }
 export function borrar(col, id, { accion, detalle, internoId } = {}) {
   db[col] = db[col].filter(x => x.id !== id);
+  enviar(() => nube.eliminar(col, id));
   if (accion) anotar(accion, internoId || "", detalle);
   grabar(); avisar();
 }
-export function guardarAjustes(a, detalle) { db.ajustes = a; anotar("Ajustes", "", detalle || "Cambió los ajustes"); grabar(); avisar(); }
+export function guardarAjustes(a, detalle) {
+  db.ajustes = a; enviar(() => nube.escribir("ajustes", Object.assign({}, a, { id: "reglas" })));
+  anotar("Ajustes", "", detalle || "Cambió los ajustes"); grabar(); avisar();
+}
 
-// Permisos: Dueño > Admin > Usuario. Los permisos especiales (ej. "solo sacar" en Despensa) van en u.permisos
+// Permisos: Dueño > Admin > Usuario. Permisos especiales (ej. "sacar" en Despensa) van en u.permisos
 export const puede = (que) => {
   const u = usuarioActual; if (!u) return false;
   if (u.rol === "Dueño" || u.rol === "Admin") return true;

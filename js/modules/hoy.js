@@ -26,6 +26,9 @@ export function vistaHoy(cont, { ir }) {
   cont.append(
     h("p", { class: "mut", style: { margin: "0 0 2px" } }, "Hola, " + u.nombre.split(" ")[0]),
     h("h1", { style: { marginBottom: "14px" } }, fechaLarga(hoy)),
+    store.esDueno() && store.lista("usuarios").some(x => x.rol === "Pendiente") ? h("button", { class: "banner", style: { width: "100%", textAlign: "left", cursor: "pointer" }, onclick: () => ir("mas", "usuarios") },
+      "👤 Hay " + store.lista("usuarios").filter(x => x.rol === "Pendiente").length + " pedido(s) de usuario esperando tu aprobación ›") : null,
+    !lis.length && store.enModo() === "nube" ? h("div", { class: "banner" }, "Todavía no hay internos en la base nueva. Los datos reales se pasan solo cuando vos lo autorices.") : null,
     h("div", { class: "kpis" },
       h("div", { class: "kpi" }, h("b", null, lis.length), h("span", null, "en la casa")),
       h("div", { class: "kpi" }, h("b", null, afuera.length), h("span", null, "de salida")),
