@@ -15,10 +15,12 @@ function cargarJsPDF() {
 }
 let logo = null;
 async function logoData() {
-  if (logo) return logo;
-  try {
-    const b = await (await fetch("img/logo-256.png")).blob();
-    logo = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });
+  if (logo !== null) return logo;
+  try {   // logo chico en JPG con fondo blanco: el PDF queda liviano para mandar por WhatsApp
+    const img = new Image(); img.src = "img/logo-256.png"; await img.decode();
+    const c = document.createElement("canvas"); c.width = c.height = 160;
+    const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, 160, 160); x.drawImage(img, 0, 0, 160, 160);
+    logo = c.toDataURL("image/jpeg", 0.85);
   } catch (e) { logo = ""; }
   return logo;
 }
@@ -27,7 +29,7 @@ const MARRON = [92, 58, 22], NARANJA = [242, 140, 30];
 /** Encabezado de Alas (logo, nombre, título y fecha). Devuelve la altura usada (mm). */
 export async function encabezado(doc, titulo, subtitulo) {
   const W = doc.internal.pageSize.getWidth(), lg = await logoData();
-  if (lg) doc.addImage(lg, "PNG", 12, 9, 18, 18);
+  if (lg) doc.addImage(lg, "JPEG", 12, 9, 18, 18);
   doc.setTextColor(...MARRON); doc.setFont("times", "bold"); doc.setFontSize(15);
   doc.text("Comunidad Terapéutica “Alas de Libertad”", 34, 16);
   doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.text("SAN JOSÉ, URUGUAY", 34, 21.5, { charSpace: 0.6 });
