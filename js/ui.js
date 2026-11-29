@@ -31,7 +31,7 @@ export function hoja(titulo, contenido, { pie } = {}) {
     h("div", { class: "cab" }, h("h2", null, titulo), h("button", { class: "x", "aria-label": "Cerrar", onclick: () => cerrar() }, "×")),
     h("div", { class: "cuerpo" }, contenido, pie || null));
   document.body.append(d);
-  const cerrar = () => { d.close(); d.remove(); };
+  const cerrar = () => { d.close(); d.remove(); document.dispatchEvent(new Event("hoja-cerrada")); };
   d.addEventListener("cancel", e => { e.preventDefault(); cerrar(); });
   d.addEventListener("click", e => { if (e.target === d) cerrar(); });
   d.showModal();

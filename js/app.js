@@ -10,7 +10,7 @@ import { vistaDespensa } from "./modules/despensa.js";
 import { vistaBitacora } from "./modules/bitacora.js";
 import { proteger } from "./bloqueo.js";
 
-export const VERSION = "0.7.0";
+export const VERSION = "0.7.1";
 
 // Módulos de la app. Los que tienen "pronto" se construyen en las próximas etapas.
 const MODULOS = [
@@ -140,7 +140,10 @@ let nube = null;
 async function arrancar() {
   try { const t = localStorage.getItem("alas-v2-tema"); if (t) document.documentElement.dataset.tema = t; } catch (e) {}
   window.addEventListener("hashchange", () => { const [a, s] = location.hash.slice(1).split("/"); if (a && (a !== actual || (s || "") !== sub)) { actual = a; sub = s || ""; if (store.usuario()) pintar(); } });
-  store.alCambiar(() => { if (store.usuario() && !document.querySelector("dialog[open]")) pintar(); });
+  // Si algo cambia con una ventanita abierta, se redibuja apenas se cierra (antes quedaba la lista vieja)
+  let pendiente = false;
+  store.alCambiar(() => { if (!store.usuario()) return; if (document.querySelector("dialog[open]")) pendiente = true; else pintar(); });
+  document.addEventListener("hoja-cerrada", () => { if (pendiente && !document.querySelector("dialog[open]")) { pendiente = false; pintar(); } });
   store.setAlError(e => { console.error(e); if (/permission/i.test(String(e && e.code || e))) toast("No tenés permiso para cambiar eso."); });
   let prueba = /[?&]prueba/.test(location.search); try { prueba = prueba || sessionStorage.getItem("alas-v2-modo") === "prueba"; } catch (e) {}
   if (!prueba) {
