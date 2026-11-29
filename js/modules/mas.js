@@ -8,7 +8,7 @@ import { vistaSeguridad } from "../bloqueo.js";
 import { vistaAvisos } from "../avisos.js";
 
 const SECCIONES = [
-  ["ficha", "📋", "Ficha de ingreso", "Nueva ficha, fichas guardadas, imprimir (igual a la de papel)", "editar"],
+  ["ficha", "📋", "Fichas de ingreso", "Fichas guardadas y sin terminar, para ver, corregir o imprimir", "editar"],
   ["mensualidad", "📅", "Mensualidad", "Privados y MIDES: a quién le toca y quién pagó"],
   ["planilla", "🖨️", "Planilla de suministros", "Medicación del mes para imprimir"],
   ["egresados", "🎓", "Egresados", "Los que ya se fueron, con su historial"],
@@ -144,9 +144,17 @@ function apariencia(cont) {
     h("button", { class: "chip" + (t === k ? " on" : ""), onclick: () => { try { k ? localStorage.setItem("alas-v2-tema", k) : localStorage.removeItem("alas-v2-tema"); } catch (e) {} if (k) document.documentElement.dataset.tema = k; else delete document.documentElement.dataset.tema; cont.replaceChildren(); apariencia(cont); } }, n))));
 }
 
-/** Abre la ficha de ingreso (misma ficha que la actual, guardando en la base nueva). Con ced/nom abre la de ese interno. */
-export function abrirFicha(ced, nom) {
-  if (store.enModo() === "prueba") { toast("La ficha de ingreso guarda en la base de verdad: entrá con tu usuario (no en modo prueba)."); return; }
-  try { if (ced || nom) sessionStorage.setItem("alas2-ficha-abrir", JSON.stringify({ ced: ced || "", nom: nom || "" })); } catch (e) {}
+/** Abre la ficha de ingreso oficial (la misma de siempre, guardando en la base nueva).
+ *  abrirFicha()               → inicio de la ficha (fichas guardadas y sin terminar)
+ *  abrirFicha(ced, nom)       → la ficha de ese interno (o una nueva con nombre y cédula puestos)
+ *  abrirFicha("", "", true)   → ficha nueva en blanco: al guardarla se crea el interno */
+export function abrirFicha(ced, nom, nueva) {
+  try {
+    sessionStorage.setItem("alas2-ficha-modo", store.enModo());
+    sessionStorage.setItem("alas2-ficha-desde", location.hash || "");
+    if (nueva) sessionStorage.setItem("alas2-ficha-abrir", JSON.stringify({ nueva: true }));
+    else if (ced || nom) sessionStorage.setItem("alas2-ficha-abrir", JSON.stringify({ ced: ced || "", nom: nom || "" }));
+    if (store.enModo() === "prueba") sessionStorage.setItem("alas-v2-modo", "prueba");
+  } catch (e) {}
   location.href = "ficha/";
 }

@@ -7,6 +7,23 @@ let filtro = "todos", texto = "";
 export const activos = () => store.lista("internos").filter(x => x.estado === "activo").sort(porIngreso);
 export const calc = it => calcular(it, hoy0(), store.ajustes());
 
+/* ---------- Ficha de ingreso enlazada al interno ---------- */
+const ced = x => String(x || "").replace(/\D/g, "");
+export function fichaDe(it) {
+  const fs = store.lista("fichas");
+  return fs.find(f => f.id === it.fichaId) || fs.find(f => f.internoId === it.id)
+    || (ced(it.cedula) && fs.filter(f => ced(f.cedula) === ced(it.cedula)).sort((a, b) => String(b.act).localeCompare(String(a.act)))[0]) || null;
+}
+export function datosFicha(it) { const f = fichaDe(it); if (!f) return null; try { return JSON.parse(f.datos || "{}"); } catch (e) { return {}; } }
+/* Si se corrigen nombre, cédula, ingreso o tipo en Internos, se corrigen igual en su ficha (para que no queden distintos) */
+function corregirFicha(it) {
+  const f = fichaDe(it); if (!f) return;
+  let d = {}; try { d = JSON.parse(f.datos || "{}"); } catch (e) {}
+  Object.assign(d, { nombre: it.nombre, cedula: it.cedula, fechaIngreso: it.ingreso, tipoIng: it.tipo, _interno: it.id });
+  store.guardar("fichas", Object.assign({}, f, { nombre: it.nombre, cedula: it.cedula, ingreso: it.ingreso, internoId: it.id, datos: JSON.stringify(d) }));
+  if (it.fichaId !== f.id) { it.fichaId = f.id; }
+}
+
 const FILTROS = [["todos", "Todos"], ["Privado", "Privado"], ["MIDES", "MIDES"], ["afuera", "De salida"], ["salen", "Salen esta semana"], ["terminan", "Terminan pronto"]];
 
 export function vistaInternos(cont, { sub }) {
@@ -17,7 +34,7 @@ export function vistaInternos(cont, { sub }) {
     h("div", { class: "row wrap", style: { marginBottom: "6px" } },
       h("h1", null, "Internos"), h("span", { class: "mut" }, lis.length + " en la casa · " + n.Privado + " privados · " + n.MIDES + " MIDES"),
       h("span", { class: "spacer" }),
-      admin ? h("button", { class: "btn pri", onclick: () => formInterno() }, "＋ Nuevo interno") : null,
+      admin ? h("button", { class: "btn pri", onclick: () => abrirFicha("", "", true) }, "＋ Interno nuevo") : null,
       h("button", { class: "btn no-print", onclick: imprimirLista }, "🖨 Imprimir lista")),
     h("div", { class: "buscar" }, h("input", { type: "text", placeholder: "Buscar por nombre o cédula", value: texto, oninput: e => { texto = e.target.value; pintarLista(); } })),
     h("div", { class: "chips" }, FILTROS.map(([k, t]) => h("button", { class: "chip" + (filtro === k ? " on" : ""), onclick: () => { filtro = k; cont.replaceChildren(); vistaInternos(cont, { sub: "" }); } }, t))),
@@ -73,32 +90,48 @@ export function ficha(it, pest = "datos") {
   const datos = () => h("div", null,
     h("dl", { class: "datos" },
       h("dt", null, "Ingreso"), h("dd", null, fd(c.ing)),
-      h("dt", null, "Lleva"), h("dd", null, c.lleva),
-      h("dt", null, "Le falta"), h("dd", null, c.falta),
-      h("dt", null, "Finaliza"), h("dd", null, h("span", { class: c.finPronto || c.terminado ? "amarillo" : "" }, fd(c.fin) + (c.terminado ? " · terminó" : ""))),
-      h("dt", null, "Próxima salida"), h("dd", null, c.sal ? fd(c.sal) + " (" + c.salTxt + ")" : c.salTxt),
-      it.estado === "egresado" ? [h("dt", null, "Egreso"), h("dd", null, fd(parse(it.egreso.fecha)) + " · " + it.egreso.motivo + (it.egreso.nota ? " · " + it.egreso.nota : ""))] : null),
+      ...(it.estado === "activo" ? [
+        h("dt", null, "Lleva"), h("dd", null, c.lleva),
+        h("dt", null, "Le falta"), h("dd", null, c.falta),
+        h("dt", null, "Finaliza"), h("dd", null, h("span", { class: c.finPronto || c.terminado ? "amarillo" : "" }, fd(c.fin) + (c.terminado ? " · terminó" : ""))),
+        h("dt", null, "Próxima salida"), h("dd", null, c.sal ? fd(c.sal) + " (" + c.salTxt + ")" : c.salTxt)]
+      : [h("dt", null, "Estuvo"), h("dd", null, it.egreso ? span(c.ing, parse(it.egreso.fecha)) : "—")]),
+      it.estado === "egresado" ? [h("dt", null, "Egreso"), h("dd", null, fd(parse(it.egreso.fecha)) + " · " + it.egreso.motivo + (it.egreso.nota ? " · " + it.egreso.nota : ""))] : null,
+      ...deLaFicha()),
+    !fichaDe(it) && admin ? h("div", { class: "banner", style: { marginTop: "10px" } }, "Todavía no tiene ficha de ingreso guardada.") : null,
+    admin && it.estado !== "activo" ? h("div", { class: "row wrap", style: { marginTop: "16px" } },
+      h("button", { class: "btn", onclick: () => abrirFicha(it.cedula, it.nombre) }, "📋 Ficha de ingreso"),
+      h("span", { class: "spacer" }),
+      h("button", { class: "btn chico", onclick: () => deshacerEgreso(it, p) }, "↩ Deshacer egreso (fue un error)")) : null,
     admin && it.estado === "activo" ? h("div", { class: "row wrap", style: { marginTop: "16px" } },
       h("button", { class: "btn", onclick: () => { p.cerrar(); formInterno(it); } }, "✏️ Cambiar datos"),
       h("button", { class: "btn", onclick: () => { p.cerrar(); egreso(it); } }, "Dar de egreso"),
       h("button", { class: "btn", onclick: () => abrirFicha(it.cedula, it.nombre) }, "📋 Ficha de ingreso"),
       h("span", { class: "spacer" }),
       h("button", { class: "btn peligro chico", onclick: () => borrarPorError(it, p) }, "Borrar (se cargó por error)")) : null);
+  const deLaFicha = () => { const d = datosFicha(it); if (!d) return [];
+    const fila = (t, v) => v ? [h("dt", null, t), h("dd", null, v)] : [];
+    return [...fila("Contacto", [d.refNombre, d.refVinculo ? "(" + d.refVinculo + ")" : "", d.refTelefono].filter(Boolean).join(" ")),
+      ...fila("Teléfono", d.telefono), ...fila("Prestador de salud", [d.prestador === "Otro" ? d.prestadorOtro : d.prestador, d.medico ? "· " + d.medico : ""].filter(Boolean).join(" "))];
+  };
   const meds = () => {
-    if (!admin) return h("dl", { class: "datos" }, TOMAS.map(([k, n]) => [h("dt", null, n), h("dd", { class: "dosis" }, it.meds?.[k] || "—")]));
+    const dFicha = datosFicha(it), deIngreso = dFicha && String(dFicha.medicacion || "").trim()
+      ? h("div", { class: "banner", style: { marginBottom: "10px" } }, h("b", null, "En la ficha de ingreso dice: "), dFicha.medicacion) : null;
+    if (!admin || it.estado !== "activo") return h("div", null, deIngreso, h("dl", { class: "datos" }, TOMAS.map(([k, n]) => [h("dt", null, n), h("dd", { class: "dosis" }, it.meds?.[k] || "—")])));
     const f = h("form", { onsubmit: e => { e.preventDefault();
       const antes = JSON.stringify(it.meds || {}); it.meds = {}; TOMAS.forEach(([k]) => it.meds[k] = f.elements[k].value.trim());
       if (antes !== JSON.stringify(it.meds)) store.guardar("internos", it, { accion: "Cambió medicación", detalle: it.nombre });
       toast("Medicación guardada"); } },
       TOMAS.map(([k, n]) => campo(n, h("textarea", { name: k, rows: 2, style: { minHeight: "56px" } }, it.meds?.[k] || ""))),
       h("button", { class: "btn pri" }, "Guardar medicación"));
-    return f;
+    return h("div", null, deIngreso, f);
   };
   const salidas = () => {
     const hoy = hoy0(), r = store.ajustes();
-    const lis = [...c.evs].sort((a, b) => a.d - b.d);
+    // si ya egresó, solo las salidas que hizo mientras estaba en la casa
+    const lis = [...c.evs].filter(e => it.estado === "activo" || (it.egreso && e.d <= parse(it.egreso.fecha))).sort((a, b) => a.d - b.d);
     return h("div", null,
-      c.afuera ? h("div", { class: "banner" }, "🚪 Está de salida: vuelve el " + fd(c.afuera.v) + (c.vuelveEn === 0 ? " (hoy)" : "")) : null,
+      c.afuera && it.estado === "activo" ? h("div", { class: "banner" }, "🚪 Está de salida: vuelve el " + fd(c.afuera.v) + (c.vuelveEn === 0 ? " (hoy)" : "")) : null,
       h("ul", { class: "lim" }, lis.map(e => h("li", null,
         h("b", { class: "num" }, (e.n || "") + "ª"), h("span", null, fd(e.d) + " → " + fd(e.v)),
         e.man ? h("span", { class: "tag" }, "a mano") : null,
@@ -120,18 +153,23 @@ export function ficha(it, pest = "datos") {
 
 /* ---------- Formularios ---------- */
 export function formInterno(it) {
-  const nuevo = !it; it = it || { nombre: "", cedula: "", ingreso: iso(hoy0()), tipo: "Privado", meds: {}, estado: "activo" };
+  // Los internos nuevos entran SOLO por la ficha de ingreso. Esto es para corregir datos de uno que ya está.
+  if (!it) { abrirFicha("", "", true); return; }
   const f = h("form", { onsubmit: e => { e.preventDefault();
     const nombre = f.elements.nombre.value.trim(); if (!nombre) return;
+    const antes = [it.nombre, it.cedula, it.ingreso, it.tipo].join("|");
     Object.assign(it, { nombre, cedula: f.elements.cedula.value.trim(), ingreso: f.elements.ingreso.value, tipo: f.elements.tipo.value });
-    store.guardar("internos", it, { accion: nuevo ? "Nuevo interno" : "Cambió datos", detalle: nombre });
-    toast(nuevo ? "Interno agregado" : "Datos guardados"); p.cerrar(); } },
+    if (antes === [it.nombre, it.cedula, it.ingreso, it.tipo].join("|")) { p.cerrar(); return; }
+    corregirFicha(it);
+    store.guardar("internos", it, { accion: "Cambió datos", detalle: nombre, internoId: it.id });
+    toast("Datos guardados (también en su ficha de ingreso)"); p.cerrar(); } },
+    h("p", { class: "small mut" }, "Lo que cambies acá se corrige también en su ficha de ingreso."),
     campo("Nombre y apellido", h("input", { type: "text", name: "nombre", value: it.nombre, required: true, autocomplete: "off" })),
     campo("Cédula", h("input", { type: "text", name: "cedula", value: it.cedula, placeholder: "1.234.567-8", autocomplete: "off" })),
     campo("Fecha de ingreso", h("input", { type: "date", name: "ingreso", value: it.ingreso, required: true })),
     campo("Tipo", h("select", { name: "tipo" }, ["Privado", "MIDES"].map(t => h("option", { selected: it.tipo === t }, t)))),
-    h("button", { class: "btn pri", style: { width: "100%", marginTop: "8px" } }, nuevo ? "Agregar" : "Guardar"));
-  const p = hoja(nuevo ? "Nuevo interno" : "Cambiar datos", f);
+    h("button", { class: "btn pri", style: { width: "100%", marginTop: "8px" } }, "Guardar"));
+  const p = hoja("Cambiar datos", f);
 }
 
 function salidaAMano(it) {
@@ -152,6 +190,8 @@ export function egreso(it) {
   const motivos = store.ajustes().motivosEgreso || ["Terminó tratamiento", "Se fue antes", "Estalló", "Derivado", "Otro"];
   const f = h("form", { onsubmit: async e => { e.preventDefault();
     const motivo = f.elements.motivo.value, fecha = f.elements.fecha.value, nota = f.elements.nota.value.trim();
+    if (!fecha || fecha < it.ingreso) { toast("La fecha de egreso no puede ser antes del ingreso"); return; }
+    if (fecha > iso(hoy0())) { toast("La fecha de egreso no puede ser en el futuro"); return; }
     it.estado = "egresado"; it.egreso = { fecha, motivo, nota };
     if (motivo === "Terminó tratamiento" && f.elements.destallo?.checked) it.destallo = { desde: fecha, nota: "", hasta: "", motivo: "" };
     store.borrar("cuartos", it.id); // libera la cama, como la app actual
@@ -169,10 +209,25 @@ export function egreso(it) {
   const p = hoja("Egreso de " + nombreCorto(it.nombre), f);
 }
 
+async function deshacerEgreso(it, p) {
+  if (!await confirmar("Deshacer egreso", "¿" + it.nombre + " vuelve a estar en la casa como si no hubiera egresado? Los turnos médicos que se cancelaron por el egreso vuelven a quedar pendientes. La cama hay que asignársela de nuevo en Cuartos.", { si: "Sí, deshacer" })) return;
+  const fecha = it.egreso && it.egreso.fecha;
+  store.lista("turnos").filter(t => t.internoId === it.id && t.estado === "cancelado" && fecha && t.resultado === "Egresó el " + fd(parse(fecha))).forEach(t =>
+    store.guardar("turnos", Object.assign(t, { estado: "pendiente", resultado: "" })));
+  const eg = it.egreso; it.estado = "activo"; delete it.egreso; delete it.destallo;
+  store.guardar("internos", it, { accion: "Egreso deshecho", detalle: it.nombre + (eg ? " (era " + eg.motivo + " del " + fd(parse(eg.fecha)) + ")" : "") });
+  p.cerrar(); toast("Listo: " + nombreCorto(it.nombre) + " vuelve a estar en la casa");
+}
+
 function borrarPorError(it, p) {
   p.cerrar();
   const f = h("form", { onsubmit: e => { e.preventDefault();
     if (f.elements.nombre.value.trim().toLowerCase() !== it.nombre.trim().toLowerCase()) { toast("El nombre no coincide. No se borró."); return; }
+    // que no queden cosas sueltas de alguien que no existe: libera la cama, cancela sus turnos y la ficha queda sin enlazar
+    store.borrar("cuartos", it.id);
+    store.lista("turnos").filter(t => t.internoId === it.id && t.estado === "pendiente").forEach(t =>
+      store.guardar("turnos", Object.assign(t, { estado: "cancelado", resultado: "Interno borrado (cargado por error)" })));
+    store.lista("fichas").filter(f => f.internoId === it.id).forEach(f => store.guardar("fichas", Object.assign(f, { internoId: "" })));
     store.borrar("internos", it.id, { accion: "Borrado (cargado por error)", detalle: it.nombre, internoId: it.id });
     q.cerrar(); toast("Borrado"); } },
     h("p", null, "Solo si se cargó por error. Si se fue, usá «Dar de egreso» así queda en Egresados."),

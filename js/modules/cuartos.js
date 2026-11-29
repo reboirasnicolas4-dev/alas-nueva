@@ -50,6 +50,8 @@ function menu(i) {
       h("button", { class: "chip" + (ahora === "tropilla" ? " on" : ""), onclick: () => { guardarLugar(i, { cuarto: "tropilla", fuera: false }, "a Tropilla"); p.cerrar(); } }, "Tropilla"),
       Object.keys(C.camas).map(k => h("button", { class: "chip" + (ahora === k ? " on" : ""), onclick: async () => {
         if (C.manuales.includes(k) && meses < C.mesesCuarto3 && !await confirmar("Cuarto " + k, i.nombre + " lleva " + meses + " meses. Se recomienda más de " + C.mesesCuarto3 + ". ¿Lo ponés igual?", { si: "Sí, ponerlo" })) return;
+        const ocupadas = activos().filter(x => x.id !== i.id && lugarDe(store.buscar("cuartos", x.id)) === k).length;
+        if (ahora !== k && ocupadas >= C.camas[k] && !await confirmar("Cuarto " + k + " lleno", "El cuarto " + k + " ya tiene " + ocupadas + " de " + C.camas[k] + " camas ocupadas. ¿Lo ponés igual?", { si: "Sí, ponerlo" })) return;
         guardarLugar(i, { cuarto: k, sector: "", fuera: false }, "al cuarto " + k); p.cerrar(); } }, "Cuarto " + k)),
       h("button", { class: "chip" + (ahora === "" ? " on" : ""), onclick: () => { guardarLugar(i, { cuarto: "", sector: "", fuera: false }, "sin cama"); p.cerrar(); } }, "Sin cama")),
     h("h3", { style: { marginTop: "12px" } }, "Sector (va a Tropilla)"),

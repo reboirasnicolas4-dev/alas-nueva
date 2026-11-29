@@ -793,15 +793,23 @@ setInterval(()=>{if(document.visibilityState==="visible")fsEscuchar()},20000);
 setTimeout(fsEscuchar,500);
 cargar();
 { let A=null; try{ A=JSON.parse(sessionStorage.getItem("alas2-ficha-abrir")||"null"); sessionStorage.removeItem("alas2-ficha-abrir"); }catch(e){}
-  if(A&&(A.ced||A.nom)) abrirPorCedula(A.ced||"",A.nom||""); else render(); }
+  setTimeout(()=>{ if(A&&A.nueva) nuevaFicha(); else if(A&&(A.ced||A.nom)) abrirPorCedula(A.ced||"",A.nom||""); else render(); },0); }
 
 
 
-/* ===== App nueva (alas-v2): la ficha guarda en la base nueva. No usa nada de la app vieja. ===== */
+/* ===== App nueva (alas-v2): la ficha guarda en la base nueva. No usa nada de la app vieja. =====
+   - Modo prueba: usa los datos inventados de este aparato (no toca la base).
+   - Al guardar una ficha nueva se crea el interno (ya lo hacía) y quedan enlazados (fichaId / internoId).
+   - Al corregir una ficha, nombre, cédula, fecha de ingreso y tipo se corrigen también en Internos. */
 let U2 = null;
-sesion = function () { return U2 ? { email: U2.email, token: "v2" } : null; };
+const PRUEBA2 = (() => { try { return sessionStorage.getItem("alas2-ficha-modo") === "prueba"; } catch (e) { return false; } })();
+const DESDE_APP = (() => { try { return sessionStorage.getItem("alas2-ficha-desde") || ""; } catch (e) { return ""; } })();
+const ced2 = x => String(x || "").replace(/\D/g, "");
+const nid2 = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+sesion = function () { return PRUEBA2 ? { email: "prueba", token: "v2" } : U2 ? { email: U2.email, token: "v2" } : null; };
 fsAcceso = async function () {};
 fsIniciar = function () {
+  if (PRUEBA2) return Promise.resolve(null);
   if (FSB.listo) return FSB.listo;
   FSB.listo = (async () => {
     await cargarJS(FB_JS + "firebase-app-compat.js"); await cargarJS(FB_JS + "firebase-auth-compat.js"); await cargarJS(FB_JS + "firebase-firestore-compat.js");
@@ -813,36 +821,86 @@ fsIniciar = function () {
   })().catch(e => { FSB.listo = null; throw e; });
   return FSB.listo;
 };
-async function quienSoy2(db) { try { const d = await db.collection("usuarios").doc(U2.uid).get(); return (d.exists && d.data().nombre) || U2.email; } catch (e) { return U2.email; } }
-async function anotar2(db, accion, internoId, detalle) {
-  const id = "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  try { await db.collection("registro").doc(id).set({ id, fecha: new Date().toISOString(), usuario: await quienSoy2(db), email: U2.email, accion, internoId: internoId || "", detalle: detalle || "" }); } catch (e) {}
+/* Acceso a los datos: mismo código para la base de verdad y para el modo prueba */
+const B2 = {
+  async todos(col) {
+    if (PRUEBA2) { const d = JSON.parse(localStorage.getItem("alas-v2-prueba") || "{}"); return (d[col] || []).slice(); }
+    const db = await fsIniciar(); const q = await db.collection(col).get(); return q.docs.map(x => x.data());
+  },
+  async uno(col, id) { return (await this.todos(col)).find(x => x.id === id) || null; },
+  async poner(col, doc) {
+    if (PRUEBA2) { const d = JSON.parse(localStorage.getItem("alas-v2-prueba") || "{}"); d[col] = d[col] || [];
+      const i = d[col].findIndex(x => x.id === doc.id); if (i >= 0) d[col][i] = doc; else d[col].push(doc);
+      localStorage.setItem("alas-v2-prueba", JSON.stringify(d)); return; }
+    const db = await fsIniciar(); await db.collection(col).doc(doc.id).set(doc);
+  }
+};
+async function quienSoy2() {
+  if (PRUEBA2) { try { const u = sessionStorage.getItem("alas-v2-u"); const x = await B2.uno("usuarios", u); return (x && x.nombre) || "Prueba"; } catch (e) { return "Prueba"; } }
+  try { const x = await B2.uno("usuarios", U2.uid); return (x && x.nombre) || U2.email; } catch (e) { return U2.email; }
+}
+async function anotar2(accion, internoId, detalle) {
+  try { await B2.poner("registro", { id: nid2("r"), fecha: new Date().toISOString(), usuario: await quienSoy2(), email: PRUEBA2 ? "prueba" : U2.email, accion, internoId: internoId || "", detalle: detalle || "" }); } catch (e) {}
+}
+/* Busca el interno de una ficha: por enlace, si no por cédula (solo los que están en la casa) */
+async function internoDeFicha(fid, datos) {
+  const ins = await B2.todos("internos");
+  return ins.find(i => i.fichaId === fid) || (datos && datos._interno && ins.find(i => i.id === datos._interno))
+    || (ced2(datos && datos.cedula) && ins.find(i => i.estado === "activo" && ced2(i.cedula) === ced2(datos.cedula))) || null;
 }
 api = async function (o) {
-  let db; try { db = await fsIniciar(); } catch (e) { throw new Error("para guardar o ver fichas, entrá a la app con tu usuario"); }
+  try { await fsIniciar(); } catch (e) { throw new Error("para guardar o ver fichas, entrá a la app con tu usuario"); }
   switch (o.action) {
     case "getSheet": {
-      const q = await db.collection("fichas").get();
-      return { ok: true, data: q.docs.map(d => { const x = d.data(); return { _fila: d.id, id: x.id, nombre: x.nombre, cedula: x.cedula, fechadeingreso: x.ingreso, guardadapor: x.por, actualizada: x.act, datos: x.datos }; }) };
+      return { ok: true, data: (await B2.todos("fichas")).map(x => ({ _fila: x.id, id: x.id, nombre: x.nombre, cedula: x.cedula, fechadeingreso: x.ingreso, guardadapor: x.por, actualizada: x.act, datos: x.datos })) };
     }
     case "addRow": case "updateRow": {
-      const r = o.record;
-      await db.collection("fichas").doc(r.id).set({ id: r.id, ingreso: r["Fecha de ingreso"] || "", nombre: r["Nombre"] || "", cedula: r["Cédula"] || "", por: U2.email, act: r["Actualizada"] || "", datos: r["Datos"] || "{}" });
-      await anotar2(db, o.action === "addRow" ? "Guardó ficha de ingreso" : "Corrigió ficha de ingreso", "", r["Nombre"]);
+      const r = o.record, viejo = await B2.uno("fichas", r.id);
+      let datos = {}; try { datos = JSON.parse(r["Datos"] || "{}"); } catch (e) {}
+      const doc = { id: r.id, ingreso: r["Fecha de ingreso"] || "", nombre: r["Nombre"] || "", cedula: r["Cédula"] || "", por: PRUEBA2 ? "prueba" : U2.email, act: r["Actualizada"] || "", datos: r["Datos"] || "{}", internoId: (viejo && viejo.internoId) || datos._interno || "" };
+      await B2.poner("fichas", doc);
+      await anotar2(o.action === "addRow" ? "Guardó ficha de ingreso" : "Corrigió ficha de ingreso", doc.internoId, r["Nombre"]);
+      if (o.action === "updateRow") {               // la ficha manda: corrige los datos del interno enlazado
+        const it = await internoDeFicha(r.id, datos);
+        if (it) {
+          const nuevo = { nombre: doc.nombre || it.nombre, cedula: doc.cedula, ingreso: (datos.fechaIngreso || doc.ingreso || it.ingreso).slice(0, 10), tipo: datos.tipoIng || it.tipo };
+          const cambios = Object.keys(nuevo).filter(k => String(nuevo[k] || "") !== String(it[k] || ""));
+          if (cambios.length || it.fichaId !== r.id) {
+            await B2.poner("internos", Object.assign({}, it, nuevo, { fichaId: r.id }));
+            if (!doc.internoId) await B2.poner("fichas", Object.assign(doc, { internoId: it.id }));
+            if (cambios.length) await anotar2("Datos corregidos desde la ficha", it.id, it.nombre + ": " + cambios.join(", "));
+          }
+        }
+      }
       return { ok: true };
     }
-    case "getInternos": { const q = await db.collection("internos").get(); return { ok: true, data: q.docs.map(d => d.data()).filter(x => x.estado === "activo") }; }
+    case "getInternos": return { ok: true, data: (await B2.todos("internos")).filter(x => x.estado === "activo") };
     case "addInterno": {
-      const r = o.record, id = "i" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-      await db.collection("internos").doc(id).set({ id, nombre: r.nombre, cedula: r.cedula || "", ingreso: r.ingreso, tipo: r.tipo, meds: {}, estado: "activo", foto: "" });
-      await anotar2(db, "Nuevo interno", id, r.nombre + " (desde la ficha de ingreso)");
+      const r = o.record, id = nid2("i"), fid = (typeof D !== "undefined" && D && D._id) || "";
+      await B2.poner("internos", { id, nombre: r.nombre, cedula: r.cedula || "", ingreso: r.ingreso, tipo: r.tipo, meds: {}, estado: "activo", foto: "", fichaId: fid });
+      if (fid) { const f = await B2.uno("fichas", fid); if (f) await B2.poner("fichas", Object.assign(f, { internoId: id })); }
+      await anotar2("Nuevo interno", id, r.nombre + " (desde la ficha de ingreso)");
+      try { sessionStorage.setItem("alas2-ficha-nuevo", id); } catch (e) {}
       return { ok: true, id };
     }
     case "fbAcceso": return { ok: true };
     default: throw new Error("acción desconocida: " + o.action);
   }
 };
-fsIniciar().then(() => { if (typeof fsEscuchar === "function") fsEscuchar(); }).catch(e => { try { nota(e.message); } catch (x) {} });
+/* Después de guardar: botón para volver a la app y ver al interno */
+{ const _ok = renderOk;
+  renderOk = function () { _ok();
+    let nuevo = ""; try { nuevo = sessionStorage.getItem("alas2-ficha-nuevo") || ""; } catch (e) {}
+    const box = document.querySelector("#vista .inicio"); if (!box) return;
+    const b = document.createElement("button"); b.type = "button"; b.className = "big main";
+    b.innerHTML = '<span class="bi">👥</span><span><b>' + (nuevo ? "Ver en Internos" : "Volver a la app") + '</b><small>' + (nuevo ? "Ya está en la lista de internos" : "Internos, medicación, salidas…") + '</small></span>';
+    b.onclick = () => { try { sessionStorage.removeItem("alas2-ficha-nuevo"); } catch (e) {} location.href = "../" + (nuevo ? "#internos/" + nuevo : (DESDE_APP || "")); };
+    box.insertBefore(b, box.children[1] || null);
+  };
+}
+if (!PRUEBA2) fsIniciar().then(() => { if (typeof fsEscuchar === "function") fsEscuchar(); }).catch(e => { try { nota(e.message); } catch (x) {} });
+if (PRUEBA2) FSB.unsub = function () {};   // en prueba no se sincronizan borradores con la base
+if (PRUEBA2) { try { nota("Modo prueba: esta ficha se guarda solo en este aparato, con los datos inventados."); } catch (e) {} }
 })();
 </script>
 <script>
