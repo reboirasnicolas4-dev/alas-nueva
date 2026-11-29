@@ -1,6 +1,7 @@
 import { h, hoja, toast, confirmar, avatar, nombreCorto } from "../ui.js";
 import * as store from "../data/store.js";
-import { hoy0, fullM, parse, fd } from "../logic/fechas.js";
+import { hacerPDF, encabezado, cortar } from "../pdf.js";
+import { hoy0, fullM, parse, fd, iso } from "../logic/fechas.js";
 import { CUARTOS_DEF, lugarDe, rotar } from "../logic/cuartos.js";
 import { activos, calc } from "./internos.js";
 
@@ -25,7 +26,7 @@ export function vistaCuartos(cont) {
     h("div", { class: "row wrap" }, h("h1", null, "Cuartos"), h("span", { class: "spacer" }),
       admin ? h("button", { class: "btn pri", onclick: () => planRotacion(cont) }, "🔀 Rotar cuartos") : null,
       h("button", { class: "btn", onclick: historial }, "Historial"),
-      h("button", { class: "btn", onclick: () => compartir(lis, A) }, "📋 Compartir reparto")),
+      h("button", { class: "btn", onclick: () => compartir(lis, A) }, "📄 Cuartos en PDF")),
     !admin ? h("div", { class: "banner" }, "Solo los administradores pueden cambiar los cuartos.") : null,
     sin.length ? h("div", { class: "card", style: { borderColor: "var(--warn)" } }, h("h3", null, "⚠ Sin cama (" + sin.length + ")"), h("div", { class: "lista", style: { marginTop: "8px" } }, sin.map(i => persona(i)))) : null,
     h("div", { class: "grid" },
@@ -112,11 +113,40 @@ function historial() {
     h("ul", { class: "lim" }, r.cambios.map(c => h("li", null, c)))))) : h("p", { class: "mut" }, "Todavía no hay rotaciones guardadas."));
 }
 
-function compartir(lis, A) {
-  const C = cfg(), de = k => lis.filter(i => lugarDe(A[i.id]) === k).map(i => "• " + nombreCorto(i.nombre) + (A[i.id]?.sector ? " (" + A[i.id].sector + ")" : ""));
-  const txt = "🛏 CUARTOS · " + fd(hoy0()) + "\n\nTROPILLA\n" + de("tropilla").join("\n") + Object.keys(C.camas).map(k => "\n\nCUARTO " + k + "\n" + (de(k).join("\n") || "—")).join("") + (de("").length ? "\n\nSIN CAMA\n" + de("").join("\n") : "");
-  const ta = h("textarea", { rows: 14, readonly: true }, txt);
-  hoja("Compartir reparto", h("div", null, ta, h("button", { class: "btn pri", style: { width: "100%", marginTop: "8px" }, onclick: async () => { try { await navigator.clipboard.writeText(txt); toast("Copiado"); } catch (e) { ta.select(); toast("Mantené apretado el texto para copiarlo"); } } }, "📋 Copiar")));
+/* Reparto en PDF (una hoja A4) para compartir o imprimir */
+async function compartir(lis, A) {
+  const C = cfg(), de = k => lis.filter(i => lugarDe(A[i.id]) === k);
+  const grupos = [["TROPILLA", de("tropilla"), C.camasTropilla], ...Object.keys(C.camas).map(k => ["CUARTO " + k, de(k), C.camas[k]])];
+  if (de("").length) grupos.push(["SIN CAMA", de(""), null]);
+  if (de("fuera").length) grupos.push(["OTRA CHACRA", de("fuera"), null]);
+  await hacerPDF("Cuartos " + iso(hoy0()) + ".pdf", async doc => {
+    const W = 210, H = 297, M = 12, gap = 5, y0 = await encabezado(doc, "CUARTOS", fd(hoy0()) + " · " + lis.length + " en la casa");
+    const ancho = (W - 2 * M - gap) / 2, disp = H - M - y0 - 2;
+    // reparte los grupos en 2 columnas y achica la letra hasta que entre todo
+    let lh = 7, cols;
+    for (; lh >= 3.4; lh -= 0.2) {
+      const alto = g => 8 + Math.max(1, g[1].length) * lh + 2;
+      cols = [[], []]; const tot = [0, 0];
+      grupos.forEach(g => { const c = tot[0] <= tot[1] ? 0 : 1; cols[c].push(g); tot[c] += alto(g) + gap; });
+      if (Math.max(...tot) - gap <= disp) break;
+    }
+    const letra = Math.max(6, Math.min(11, lh * 1.5));
+    cols.forEach((col, c) => {
+      let y = y0 + 2; const x = M + c * (ancho + gap);
+      col.forEach(([t, ps, camas]) => {
+        const alto = 8 + Math.max(1, ps.length) * lh + 2;
+        doc.setDrawColor(92, 58, 22); doc.setLineWidth(0.3); doc.roundedRect(x, y, ancho, alto, 1.5, 1.5);
+        doc.setFillColor(t === "SIN CAMA" ? 215 : 242, t === "SIN CAMA" ? 58 : 140, t === "SIN CAMA" ? 73 : 30); doc.rect(x, y, ancho, 7, "F");
+        doc.setTextColor(255); doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.text(t, x + 2, y + 5);
+        if (camas != null) doc.text(ps.length + " / " + camas, x + ancho - 2, y + 5, { align: "right" });
+        doc.setTextColor(20); doc.setFont("helvetica", "normal"); doc.setFontSize(letra);
+        if (!ps.length) { doc.setTextColor(140); doc.text("—", x + 3, y + 8 + lh * 0.75); doc.setTextColor(20); }
+        ps.forEach((i, n) => { const sec = A[i.id]?.sector;
+          doc.text(cortar(doc, (n + 1) + ". " + i.nombre + (sec ? "  (" + sec + ")" : ""), ancho - 5), x + 3, y + 8 + n * lh + lh * 0.75); });
+        y += alto + gap;
+      });
+    });
+  });
 }
 
 /* ---------- Sectores: quién está en cada uno (Cocina, Panadería…). Es el mismo dato que usa Cuartos. ---------- */

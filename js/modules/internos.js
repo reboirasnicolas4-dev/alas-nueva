@@ -3,6 +3,7 @@ import * as store from "../data/store.js";
 import { calcular, porIngreso, hoy0, fd, iso, parse, addD, days, span, mesesDe } from "../logic/fechas.js";
 import { abrirFicha } from "./mas.js";
 import { lugarDe } from "../logic/cuartos.js";
+import { hacerPDF, encabezado, ajustar, cortar } from "../pdf.js";
 
 let filtro = "todos", texto = "";
 export const activos = () => store.lista("internos").filter(x => x.estado === "activo").sort(porIngreso);
@@ -39,7 +40,7 @@ export function vistaInternos(cont, { sub }) {
       h("h1", null, "Internos"), h("span", { class: "mut" }, lis.length + " en la casa · " + n.Privado + " privados · " + n.MIDES + " MIDES"),
       h("span", { class: "spacer" }),
       admin ? h("button", { class: "btn pri", onclick: () => abrirFicha("", "", true) }, "＋ Interno nuevo") : null,
-      h("button", { class: "btn no-print", onclick: imprimirLista }, "🖨 Imprimir lista")),
+      h("button", { class: "btn no-print", onclick: imprimirLista }, "📄 Lista en PDF")),
     h("div", { class: "buscar" }, h("input", { type: "text", placeholder: "Buscar por nombre o cédula", value: texto, oninput: e => { texto = e.target.value; pintarLista(); } })),
     h("div", { class: "chips" }, FILTROS.map(([k, t]) => h("button", { class: "chip" + (filtro === k ? " on" : ""), onclick: () => { filtro = k; cont.replaceChildren(); vistaInternos(cont, { sub: "" }); } }, t))),
     h("div", { id: "lista-int" }));
@@ -248,12 +249,43 @@ function borrarPorError(it, p) {
   const q = hoja("Borrar a " + nombreCorto(it.nombre), f);
 }
 
-/* ---------- Lista para imprimir, como la planilla en papel ---------- */
-function imprimirLista() {
-  const lis = activos();
-  const w = window.open("", "_blank"); if (!w) { toast("El navegador bloqueó la ventana"); return; }
-  const filas = lis.map((i, n) => `<tr style="${i.tipo === "MIDES" ? "background:#fff2a8" : ""}"><td>${n + 1}</td><td>${esc(i.nombre)}</td><td>${esc(i.cedula)}</td><td>${fd(parse(i.ingreso))}</td></tr>`).join("");
-  w.document.write(`<!doctype html><meta charset="utf-8"><title>Residentes</title><style>body{font:13px Arial;margin:24px}h1{font:700 20px Georgia;text-align:center}table{width:100%;border-collapse:collapse}td,th{border:1px solid #333;padding:5px 8px;text-align:left}</style><h1>RESIDENTES COMUNIDAD 1</h1><table><tr><th>N°</th><th>Nombre</th><th>Cédula</th><th>Fecha de Ingreso</th></tr>${filas}</table><script>print()<\/script>`);
-  w.document.close();
+/* ---------- Lista en PDF (una hoja A4), como la planilla en papel, con los del Destallo al costado ---------- */
+async function imprimirLista() {
+  const lis = activos(), dest = store.lista("internos").filter(x => x.destallo && !x.destallo.hasta).sort((a, b) => a.destallo.desde.localeCompare(b.destallo.desde));
+  await hacerPDF("Residentes " + iso(hoy0()) + ".pdf", async doc => {
+    const W = 210, H = 297, M = 12, y0 = await encabezado(doc, "RESIDENTES COMUNIDAD 1", fd(hoy0()) + " · " + lis.length + " en la casa (" + lis.filter(i => i.tipo !== "MIDES").length + " privados, " + lis.filter(i => i.tipo === "MIDES").length + " MIDES)");
+    const anchoT = dest.length ? 140 : W - 2 * M, xD = M + anchoT + 4, anchoD = W - M - xD;
+    const cols = [["N°", 9], ["Nombre", anchoT - 9 - 30 - 25], ["Cédula", 30], ["Ingreso", 25]];
+    const top = y0 + 2, cab = 7, { fila, letra } = ajustar(lis.length, H - M - 8 - top - cab);
+    // cabecera
+    doc.setFillColor(242, 140, 30); doc.rect(M, top, anchoT, cab, "F");
+    doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(255);
+    let x = M; cols.forEach(([t, w]) => { doc.text(t, x + 1.5, top + 4.8); x += w; });
+    doc.setTextColor(20); doc.setFont("helvetica", "normal"); doc.setFontSize(letra);
+    lis.forEach((i, n) => {
+      const y = top + cab + n * fila;
+      if (i.tipo === "MIDES") { doc.setFillColor(255, 242, 168); doc.rect(M, y, anchoT, fila, "F"); }
+      doc.setDrawColor(170); doc.setLineWidth(0.15); doc.rect(M, y, anchoT, fila);
+      const vals = [String(n + 1), i.nombre, i.cedula || "", fd(parse(i.ingreso))];
+      let xx = M; cols.forEach(([, w], k) => { doc.text(cortar(doc, vals[k], w - 3), xx + 1.5, y + fila * 0.68); xx += w; });
+    });
+    // líneas de columnas
+    let xx = M; cols.slice(0, -1).forEach(([, w]) => { xx += w; doc.line(xx, top, xx, top + cab + lis.length * fila); });
+    const pie = top + cab + lis.length * fila + 5;
+    doc.setFontSize(7.5); doc.setTextColor(90);
+    doc.setFillColor(255, 242, 168); doc.rect(M, pie - 2.8, 4, 3.2, "F"); doc.text("MIDES", M + 5.5, pie);
+    // Destallo al costado
+    if (dest.length) {
+      doc.setTextColor(20); doc.setFillColor(92, 58, 22); doc.rect(xD, top, anchoD, cab, "F");
+      doc.setTextColor(255); doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.text("DESTALLO (" + dest.length + ")", xD + 2, top + 4.8);
+      doc.setTextColor(20); doc.setFont("helvetica", "normal");
+      const f2 = Math.min(fila * 1.6, 11, (H - M - top - cab) / dest.length), l2 = Math.min(letra, 9, f2 * 1.2);
+      dest.forEach((d, n) => {
+        const y = top + cab + n * f2; doc.setDrawColor(170); doc.rect(xD, y, anchoD, f2);
+        doc.setFontSize(l2); doc.text(cortar(doc, d.nombre, anchoD - 3), xD + 1.5, y + f2 * 0.45);
+        doc.setFontSize(Math.max(6, l2 - 1.5)); doc.setTextColor(100); doc.text("desde " + fd(parse(d.destallo.desde)), xD + 1.5, y + f2 * 0.85); doc.setTextColor(20);
+      });
+    }
+  });
 }
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
