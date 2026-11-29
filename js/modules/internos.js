@@ -103,10 +103,6 @@ export function ficha(it, pest = "datos") {
       it.estado === "egresado" ? [h("dt", null, "Egreso"), h("dd", null, fd(parse(it.egreso.fecha)) + " · " + it.egreso.motivo + (it.egreso.nota ? " · " + it.egreso.nota : ""))] : null,
       ...deLaFicha()),
     !fichaDe(it) && admin ? h("div", { class: "banner", style: { marginTop: "10px" } }, "Todavía no tiene ficha de ingreso guardada.") : null,
-    anteriores(it).length ? h("div", { class: "banner", style: { marginTop: "10px" } },
-      h("b", null, "🔁 Reingreso. "), "Estuvo antes: ",
-      anteriores(it).map(x => fd(parse(x.ingreso)) + " → " + fd(parse(x.egreso.fecha)) + " (" + x.egreso.motivo + ")").join(" · "),
-      it.estado === "activo" && !(Number(it.mesesTrat) > 0) ? h("div", { style: { marginTop: "6px" } }, "La duración la decide el equipo: ponela en «Cambiar datos» (ahora cuenta " + mesesDe(it, store.ajustes()) + " meses).") : null) : null,
     admin && it.estado !== "activo" ? h("div", { class: "row wrap", style: { marginTop: "16px" } },
       h("button", { class: "btn", onclick: () => verFicha(it) }, "📋 Ficha de ingreso"),
       h("span", { class: "spacer" }),
@@ -180,7 +176,6 @@ export function formInterno(it) {
     campo("Duración del tratamiento", h("select", { name: "meses" },
       h("option", { value: "" }, "La de siempre (" + store.ajustes().mesesTratamiento + " meses)"),
       Array.from({ length: 12 }, (_, k) => h("option", { value: String(k + 1), selected: String(it.mesesTrat || "") === String(k + 1) }, (k + 1) + (k ? " meses" : " mes") + " (la decide el equipo)")))),
-    anteriores(it).length ? h("p", { class: "small mut" }, "Es un reingreso: el equipo decide cuánto dura esta vez.") : null,
     h("button", { class: "btn pri", style: { width: "100%", marginTop: "8px" } }, "Guardar"));
   const p = hoja("Cambiar datos", f);
 }
