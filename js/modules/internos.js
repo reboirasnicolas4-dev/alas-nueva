@@ -2,6 +2,7 @@ import { h, hoja, toast, confirmar, avatar, campo, nombreCorto, TOMAS } from "..
 import * as store from "../data/store.js";
 import { calcular, porIngreso, hoy0, fd, iso, parse, addD, days, span, mesesDe } from "../logic/fechas.js";
 import { abrirFicha } from "./mas.js";
+import { lugarDe } from "../logic/cuartos.js";
 
 let filtro = "todos", texto = "";
 export const activos = () => store.lista("internos").filter(x => x.estado === "activo").sort(porIngreso);
@@ -98,7 +99,10 @@ export function ficha(it, pest = "datos") {
         h("dt", null, "Lleva"), h("dd", null, c.lleva),
         h("dt", null, "Le falta"), h("dd", null, c.falta),
         h("dt", null, "Finaliza"), h("dd", null, h("span", { class: c.finPronto || c.terminado ? "amarillo" : "" }, fd(c.fin) + (c.terminado ? " · terminó" : ""))),
-        h("dt", null, "Próxima salida"), h("dd", null, c.sal ? fd(c.sal) + " (" + c.salTxt + ")" : c.salTxt)]
+        h("dt", null, "Próxima salida"), h("dd", null, c.sal ? fd(c.sal) + " (" + c.salTxt + ")" : c.salTxt),
+        ...(() => { const cu = store.buscar("cuartos", it.id), l = lugarDe(cu);
+          return [h("dt", null, "Duerme en"), h("dd", null, l === "tropilla" ? "Tropilla" : l === "fuera" ? "Otra chacra" : l ? "Cuarto " + l : "Sin cama"),
+            ...(cu && cu.sector ? [h("dt", null, "Sector"), h("dd", null, cu.sector)] : [])]; })()]
       : [h("dt", null, "Estuvo"), h("dd", null, it.egreso ? span(c.ing, parse(it.egreso.fecha)) : "—")]),
       it.estado === "egresado" ? [h("dt", null, "Egreso"), h("dd", null, fd(parse(it.egreso.fecha)) + " · " + it.egreso.motivo + (it.egreso.nota ? " · " + it.egreso.nota : ""))] : null,
       ...deLaFicha()),

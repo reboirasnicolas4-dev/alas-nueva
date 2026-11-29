@@ -8,7 +8,12 @@ const cfg = () => Object.assign({}, CUARTOS_DEF, store.ajustes().cuartos || {});
 const asignaciones = () => Object.fromEntries(store.lista("cuartos").map(c => [c.id, c]));
 const nombreLugar = k => k === "tropilla" ? "Tropilla" : k === "fuera" ? "No entra en cuartos" : k === "" ? "Sin cama" : "Cuarto " + k;
 
+let pantalla = "cuartos";
 export function vistaCuartos(cont) {
+  const cambiar = k => { pantalla = k; cont.replaceChildren(); vistaCuartos(cont); };
+  cont.append(h("div", { class: "chips" }, [["cuartos", "🛏 Cuartos"], ["sectores", "🧑‍🍳 Sectores"]].map(([k, n]) =>
+    h("button", { class: "chip" + (pantalla === k ? " on" : ""), onclick: () => cambiar(k) }, n))));
+  if (pantalla === "sectores") { vistaSectores(cont); return; }
   const admin = store.puede("editar"), C = cfg(), A = asignaciones(), hoy = hoy0();
   const lis = activos();
   const de = k => lis.filter(i => lugarDe(A[i.id]) === k);
@@ -34,6 +39,20 @@ export function vistaCuartos(cont) {
     fuera.length ? h("div", { class: "card" }, h("h3", null, "No entran en cuartos (" + fuera.length + ")"), h("p", { class: "small mut" }, "Siguen en la lista de internos pero duermen en la otra chacra."), h("div", { class: "lista" }, fuera.map(i => persona(i)))) : null);
 }
 
+/* Sector: al ponerlo en un sector pasa solo a dormir en Tropilla (regla de siempre).
+   Al sacarlo del sector vuelve al cuarto donde estaba antes, si hay lugar; si no, queda «sin cama» para acomodarlo. */
+export function ponerSector(i, s) {
+  const c = store.buscar("cuartos", i.id) || {}, antesCuarto = c.sector ? (c.cuartoAntes || "") : (lugarDe(c) === "tropilla" ? "tropilla" : (c.cuarto || ""));
+  guardarLugar(i, { sector: s, cuarto: "tropilla", fuera: false, cuartoAntes: antesCuarto }, "sector " + s);
+}
+export function sacarSector(i) {
+  const C = cfg(), c = store.buscar("cuartos", i.id) || {}, vuelve = c.cuartoAntes || "";
+  const lleno = k => k && k !== "tropilla" && C.camas[k] != null && activos().filter(x => x.id !== i.id && lugarDe(store.buscar("cuartos", x.id)) === k).length >= C.camas[k];
+  const destino = lleno(vuelve) ? "" : vuelve;
+  guardarLugar(i, { sector: "", cuarto: destino, cuartoAntes: "" }, "sin sector" + (destino === "tropilla" ? " (sigue en Tropilla)" : destino ? " (vuelve al cuarto " + destino + ")" : " (queda sin cama)"));
+  return destino;
+}
+
 function guardarLugar(i, cambios, detalle) {
   const c = Object.assign({ id: i.id, sector: "", cuarto: "", fuera: false }, store.buscar("cuartos", i.id) || {}, cambios);
   c.antes = lugarDe(store.buscar("cuartos", i.id));
@@ -55,7 +74,7 @@ function menu(i) {
         guardarLugar(i, { cuarto: k, sector: "", fuera: false }, "al cuarto " + k); p.cerrar(); } }, "Cuarto " + k)),
       h("button", { class: "chip" + (ahora === "" ? " on" : ""), onclick: () => { guardarLugar(i, { cuarto: "", sector: "", fuera: false }, "sin cama"); p.cerrar(); } }, "Sin cama")),
     h("h3", { style: { marginTop: "12px" } }, "Sector (va a Tropilla)"),
-    h("div", { class: "chips" }, ["", ...C.sectores].map(s => h("button", { class: "chip" + ((c.sector || "") === s ? " on" : ""), onclick: () => { guardarLugar(i, s ? { sector: s, cuarto: "tropilla", fuera: false } : { sector: "" }, s ? "sector " + s : "sin sector"); p.cerrar(); } }, s || "Sin sector"))),
+    h("div", { class: "chips" }, ["", ...C.sectores].map(s => h("button", { class: "chip" + ((c.sector || "") === s ? " on" : ""), onclick: () => { if (s) ponerSector(i, s); else if (c.sector) sacarSector(i); p.cerrar(); } }, s || "Sin sector"))),
     h("label", { class: "row", style: { margin: "12px 0" } }, h("input", { type: "checkbox", checked: !!c.fuera, onchange: e => { guardarLugar(i, { fuera: e.target.checked }, e.target.checked ? "no entra en cuartos (otra chacra)" : "vuelve a los cuartos"); p.cerrar(); } }), "No entra en cuartos (duerme en la otra chacra)"),
     h("h3", null, "No juntar en el mismo cuarto con…"),
     nj.length ? h("ul", { class: "lim" }, nj.map(n => { const o = store.buscar("internos", n.a === i.id ? n.b : n.a); return h("li", null, o ? o.nombre : "?", h("span", { class: "spacer" }), h("button", { class: "btn chico", onclick: () => { store.borrar("nojuntar", n.id, { accion: "Cuartos", detalle: "Ya se pueden juntar: " + i.nombre + " y " + (o ? o.nombre : "?") }); p.cerrar(); } }, "Quitar")); })) : null,
@@ -98,4 +117,36 @@ function compartir(lis, A) {
   const txt = "🛏 CUARTOS · " + fd(hoy0()) + "\n\nTROPILLA\n" + de("tropilla").join("\n") + Object.keys(C.camas).map(k => "\n\nCUARTO " + k + "\n" + (de(k).join("\n") || "—")).join("") + (de("").length ? "\n\nSIN CAMA\n" + de("").join("\n") : "");
   const ta = h("textarea", { rows: 14, readonly: true }, txt);
   hoja("Compartir reparto", h("div", null, ta, h("button", { class: "btn pri", style: { width: "100%", marginTop: "8px" }, onclick: async () => { try { await navigator.clipboard.writeText(txt); toast("Copiado"); } catch (e) { ta.select(); toast("Mantené apretado el texto para copiarlo"); } } }, "📋 Copiar")));
+}
+
+/* ---------- Sectores: quién está en cada uno (Cocina, Panadería…). Es el mismo dato que usa Cuartos. ---------- */
+function vistaSectores(cont) {
+  const admin = store.puede("editar"), C = cfg(), A = asignaciones(), lis = activos();
+  const enSector = s => lis.filter(i => (A[i.id] || {}).sector === s);
+  const sinSector = lis.filter(i => !(A[i.id] || {}).sector && lugarDe(A[i.id]) !== "fuera");
+  const elegir = s => {
+    const libres = sinSector.filter(i => true);
+    const p = hoja("¿Quién va a " + s + "?", libres.length ? h("div", { class: "lista" }, libres.map(i => h("button", { class: "int", onclick: () => {
+      ponerSector(i, s); p.cerrar(); toast(nombreCorto(i.nombre) + " → " + s + " (duerme en Tropilla)"); } }, avatar(i),
+      h("div", null, h("div", { class: "nom" }, i.nombre), h("div", { class: "det" }, "Ahora: " + nombreLugar(lugarDe(A[i.id]))))))) : h("p", { class: "mut" }, "Todos tienen sector."));
+  };
+  const menuPersona = i => {
+    const c = A[i.id] || {};
+    const p = hoja(nombreCorto(i.nombre), h("div", null,
+      h("p", { class: "mut" }, "Está en ", h("b", null, c.sector), " · duerme en Tropilla"),
+      h("h3", null, "Cambiar de sector"),
+      h("div", { class: "chips" }, C.sectores.filter(s => s !== c.sector).map(s => h("button", { class: "chip", onclick: () => { ponerSector(i, s); p.cerrar(); toast("→ " + s); } }, s))),
+      h("button", { class: "btn", style: { width: "100%", marginTop: "10px" }, onclick: () => { const d = sacarSector(i); p.cerrar();
+        toast(d === "tropilla" ? "Sin sector · sigue en Tropilla" : d ? "Sin sector · vuelve al cuarto " + d : "Sin sector · quedó sin cama: acomodalo en Cuartos"); } }, "Sacar del sector")));
+  };
+  cont.append(h("div", { class: "row wrap" }, h("h1", null, "Sectores"), h("span", { class: "spacer" }), h("span", { class: "mut" }, lis.length - sinSector.length + " con sector")),
+    h("p", { class: "small mut" }, "Al ponerlo en un sector pasa solo a dormir en Tropilla. Si lo sacás, vuelve al cuarto donde estaba (si hay lugar)."),
+    !admin ? h("div", { class: "banner" }, "Solo los administradores pueden cambiar los sectores.") : null,
+    h("div", { class: "grid" }, C.sectores.map(s => { const q = enSector(s);
+      return h("div", { class: "card" }, h("div", { class: "row" }, h("h3", null, s), h("span", { class: "spacer" }), h("span", { class: "tag" }, q.length)),
+        q.length ? h("div", { class: "lista", style: { marginTop: "8px" } }, q.map(i => h("button", { class: "int", style: { padding: "6px 10px" }, onclick: () => admin ? menuPersona(i) : null }, avatar(i),
+          h("div", null, h("div", { class: "nom" }, i.nombre), h("div", { class: "det" }, fullM(parse(i.ingreso), hoy0()) + " meses en la casa"))))) : h("p", { class: "mut small", style: { margin: "8px 0" } }, "Nadie todavía."),
+        admin ? h("button", { class: "btn chico", style: { marginTop: "6px" }, onclick: () => elegir(s) }, "＋ Agregar") : null); })),
+    h("div", { class: "card" }, h("h3", null, "Sin sector (" + sinSector.length + ")"),
+      h("p", { class: "small mut" }, sinSector.map(i => nombreCorto(i.nombre)).join(", ") || "Todos tienen sector.")));
 }
