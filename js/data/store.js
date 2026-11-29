@@ -19,7 +19,7 @@ const vacio = () => { const o = {}; COLECCIONES.forEach(c => o[c] = []); o.ajust
 
 export function iniciarPrueba() {
   modo = "prueba"; db = leer();
-  if (!db || db.version !== 2) { db = datosDePrueba(); db.version = 2; grabar(); }
+  if (!db || db.version !== 3) { db = datosDePrueba(); db.version = 3; grabar(); }
   for (const c of COLECCIONES) if (c !== "ajustes") db[c] = db[c] || [];
   db.ajustes = Object.assign({}, DEFAULT_REGLAS, Array.isArray(db.ajustes) ? {} : db.ajustes || {});
   try { window.addEventListener("storage", e => { if (e.key === CLAVE && modo === "prueba") { db = leer(); avisar(); } }); } catch (e) {}
@@ -43,7 +43,7 @@ export function iniciarNube(modNube) {
 }
 export function cortarNube() { cortes.forEach(f => f()); cortes = []; }
 
-export function reiniciarPrueba() { if (modo !== "prueba") return; db = datosDePrueba(); db.version = 2; grabar(); avisar(); }
+export function reiniciarPrueba() { if (modo !== "prueba") return; db = datosDePrueba(); db.version = 3; grabar(); avisar(); }
 
 const avisar = () => oyentes.forEach(f => { try { f(); } catch (e) { console.error(e); } });
 export const alCambiar = f => (oyentes.add(f), () => oyentes.delete(f));

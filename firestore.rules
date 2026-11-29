@@ -26,6 +26,13 @@ service cloud.firestore {
       allow read, create: if aprobado();
       allow update, delete: if admin();
     }
+    // Registro (quién hizo qué): todos los aprobados dejan constancia; nadie lo cambia ni lo borra
+    match /registro/{id} { allow create: if aprobado(); }
+    // Tareas de la comunidad: todo el equipo agrega y marca hechas; anular, solo Admin
+    match /tareas/{id} {
+      allow create: if aprobado();
+      allow update: if admin() || (aprobado() && request.resource.data.get('anulado', '') == resource.data.get('anulado', ''));
+    }
     // Despensa: permiso especial "solo sacar" para quien no es Admin
     match /movimientos/{id} {
       allow create: if admin() || (aprobado() && permiso('sacar') && request.resource.data.tipo == 'Salida');

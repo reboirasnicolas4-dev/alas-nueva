@@ -35,10 +35,22 @@ export function datosDePrueba() {
   const turnos = [[2, 0, "10:30", "San José", "Psiquiatra", "sin", 300], [5, 3, "08:00", "Montevideo", "Odontólogo", "pedido", 500], [1, 6, "14:00", "Policlínica", "Médico general", "recibido", 200]]
     .map(([d, n, hora, lugar, esp, viatico, monto], k) => ({ id: "t" + k, internoId: internos[n].id, nombre: internos[n].nombre, fecha: iso(addD(hoy, d)), hora, lugar, especialidad: esp,
       acompana: k === 2 ? "Operador de guardia" : "", medio: k === 2 ? "camioneta" : "", sale: "", lleva: ["Cédula"], monto: String(monto), familia: "Madre", telefono: "", viatico, estado: "pendiente", notas: "", anotadoPor: "Prueba" }));
+  // Despensa: la lista inicial de productos de la app actual
+  const INI = [["Arroz", "Almacén", "kg", 10, "25"], ["Fideos", "Almacén", "kg", 15, "3,5"], ["Cocoa", "Almacén", "kg", 3, "2"], ["Azúcar", "Almacén", "kg", 8, "25,1"], ["Harina", "Almacén", "kg", 10, ""],
+    ["Levadura", "Almacén", "sobre", 6, ""], ["Porotos", "Almacén", "kg", 3, ""], ["Lentejas", "Almacén", "kg", 3, ""], ["Arvejas", "Almacén", "lata", 6, ""], ["Pulpa de tomate", "Almacén", "u", 8, ""],
+    ["Caldos", "Almacén", "caja", 4, ""], ["Mayonesa", "Almacén", "u", 2, ""], ["Dulce de membrillo", "Almacén", "kg", 2, ""], ["Jugos", "Almacén", "sobre", 20, ""], ["Muzzarella", "Frío", "kg", 3, ""],
+    ["Manteca", "Frío", "u", 4, ""], ["Detergente", "Limpieza", "L", 3, ""], ["Perfumol", "Limpieza", "L", 3, ""], ["Papel higiénico", "Limpieza", "rollo", 24, ""], ["Sal", "Condimentos", "paq", 2, ""],
+    ["Pimentón", "Condimentos", "paq", 2, ""], ["Ajo", "Condimentos", "paq", 2, ""], ["Perejil", "Condimentos", "paq", 2, ""], ["Adobo", "Condimentos", "paq", 2, ""], ["Orégano", "Condimentos", "paq", 2, ""]];
+  const productos = INI.map(([nombre, categoria, unidad, habitual, bolsas], i) => { const stock = Math.round(habitual * (i % 5 === 0 ? 0.15 : 0.7) * 10) / 10;
+    return { id: "p" + (i + 1), nombre, categoria, unidad, minimo: 0, stock, habitual, activo: true, orden: i + 1, medida2: nombre === "Cocoa" || nombre === "Azúcar" ? "taza" : "", equiv: nombre === "Cocoa" || nombre === "Azúcar" ? 2 : 0, referencia: habitual, bolsas: bolsas ? bolsas.split(",").map(Number) : [] }; });
+  const ahora = Date.now();
+  const bitacora = [["urgente", 4, "Discutió fuerte con un compañero en la cena. Se habló con los dos y quedó tranquilo."], ["familiar", 7, "Llamó la madre: viene a visitarlo el domingo."], ["interno", 11, "Muy bien en la huerta, con buena actitud toda la semana."]]
+    .map(([tipo, n, texto], k) => ({ id: "b" + k, fecha: new Date(ahora - (k + 1) * 5 * 3600e3).toISOString(), tipo, internoId: internos[n].id, nombre: internos[n].nombre, texto, quien: "Prueba", email: "", anulado: "", editado: "", antes: "" }));
+  const tareas = [{ id: "ta1", titulo: "Arreglar la canilla del baño de Tropilla", estado: "pendiente", creada: new Date(ahora - 864e5).toISOString(), creadapor: "Prueba", hecha: "" }];
   const usuarios = [
     { id: "u1", nombre: "Nicolás (prueba)", email: "dueno@prueba", rol: "Dueño" },
     { id: "u2", nombre: "Admin de prueba", email: "admin@prueba", rol: "Admin" },
     { id: "u3", nombre: "Usuario de prueba", email: "usuario@prueba", rol: "Usuario" }
   ];
-  return { internos: [...internos, ...egresados], cuartos, entregas, usuarios, registro: [], turnos, rotaciones: [], nojuntar: [], productos: [], movimientos: [], bitacora: [], tareas: [], fichas: [], mensualidad: [] };
+  return { internos: [...internos, ...egresados], cuartos, entregas, usuarios, registro: [], turnos, rotaciones: [], nojuntar: [], productos, movimientos: [], bitacora, tareas, fichas: [], mensualidad: [] };
 }

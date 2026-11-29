@@ -6,8 +6,10 @@ import { vistaMedicacion } from "./modules/medicacion.js";
 import { vistaMas } from "./modules/mas.js";
 import { vistaMedicos } from "./modules/medicos.js";
 import { vistaCuartos } from "./modules/cuartos.js";
+import { vistaDespensa } from "./modules/despensa.js";
+import { vistaBitacora } from "./modules/bitacora.js";
 
-export const VERSION = "0.3.0";
+export const VERSION = "0.4.0";
 
 // Módulos de la app. Los que tienen "pronto" se construyen en las próximas etapas.
 const MODULOS = [
@@ -16,8 +18,8 @@ const MODULOS = [
   { id: "medicacion", ic: "💊", nom: "Medicación", vista: vistaMedicacion },
   { id: "cuartos", ic: "🛏", nom: "Cuartos", vista: vistaCuartos },
   { id: "medicos", ic: "🩺", nom: "Médicos", vista: vistaMedicos },
-  { id: "despensa", ic: "🥫", nom: "Despensa", pronto: true },
-  { id: "bitacora", ic: "📖", nom: "Bitácora", pronto: true },
+  { id: "despensa", ic: "🥫", nom: "Despensa", vista: vistaDespensa },
+  { id: "bitacora", ic: "📖", nom: "Bitácora", vista: vistaBitacora },
   { id: "mas", ic: "☰", nom: "Más", vista: vistaMas }
 ];
 

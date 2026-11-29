@@ -99,3 +99,11 @@ export const tomaPorHora = (now = new Date()) => { const h = now.getHours() + no
 
 // Orden pedido en todas las apps: el que más tiempo lleva en la casa, primero
 export const porIngreso = (a, b) => String(a.ingreso).localeCompare(String(b.ingreso)) || String(a.nombre).localeCompare(String(b.nombre), "es");
+
+/** Inicio de la semana de guardia: el viernes a las 12:00 más reciente */
+export function inicioSemana(d = new Date(), atras = 0) {
+  const x = new Date(d); x.setHours(12, 0, 0, 0);
+  const dif = (x.getDay() - 5 + 7) % 7; x.setDate(x.getDate() - dif);
+  if (x > d) x.setDate(x.getDate() - 7);
+  x.setDate(x.getDate() - 7 * atras); return x;
+}

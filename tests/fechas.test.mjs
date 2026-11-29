@@ -82,3 +82,12 @@ test("rotación: respeta camas, no juntar, Tropilla y cuarto 3", () => {
   assert.equal(r.quedan, 0, "todos cambian de cuarto");
   assert.equal(lugarDe({ sector: "Huerta" }), "tropilla");
 });
+
+import { inicioSemana } from "../js/logic/fechas.js";
+test("Bitácora: la semana empieza el viernes al mediodía", () => {
+  const vie11 = new Date(2026, 11, 4, 11, 59), vie12 = new Date(2026, 11, 4, 12, 0), mar = new Date(2026, 11, 1, 9);
+  assert.equal(inicioSemana(vie11).getDate(), 27); // todavía es la semana anterior (vie 27/11)
+  assert.equal(inicioSemana(vie12).getDate(), 4);
+  assert.equal(inicioSemana(mar).getDate(), 27);
+  assert.equal(inicioSemana(mar, 1).getDate(), 20);
+});
