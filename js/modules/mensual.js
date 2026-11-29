@@ -8,25 +8,48 @@ const nombreMes = m => { const [y, mm] = m.split("-").map(Number); return MESES[
 const internosDelMes = m => { const [y, mm] = m.split("-").map(Number), ini = new Date(y, mm - 1, 1), fin = new Date(y, mm, 0);
   return store.lista("internos").filter(i => parse(i.ingreso) <= fin && (i.estado === "activo" || (i.egreso && parse(i.egreso.fecha) >= ini))).sort(porIngreso); };
 
-/* ---------- Mensualidad: tildar por mes quién pagó ---------- */
+/* ---------- Mensualidad: Privados y MIDES, se cobra el mismo día del ingreso cada mes ---------- */
+let grupo = "Privado";
+const diaCobro = (i, y, mm) => new Date(y, mm - 1, Math.min(parse(i.ingreso).getDate(), new Date(y, mm, 0).getDate()));
+function estado(i, y, mm, t) {
+  if (t) return { txt: "✓ Pagó · " + new Date(t.tildado).toLocaleDateString("es-UY") + " · " + t.por, cls: "ok" };
+  const d = Math.round((diaCobro(i, y, mm) - hoy0()) / 864e5);
+  if (d === 0) return { txt: "Le toca HOY", cls: "hoy" };
+  if (d < 0) return { txt: "Atrasado " + (-d) + (d === -1 ? " día" : " días"), cls: "atras" };
+  return { txt: "Le toca en " + d + (d === 1 ? " día" : " días"), cls: d <= 3 ? "pronto" : "" };
+}
 export function mensualidad(cont) {
   const m = mesSel || mesDe(hoy0()), admin = store.puede("editar");
   const [y, mm] = m.split("-").map(Number);
-  const ir = n => { mesSel = mesDe(new Date(y, mm - 1 + n, 1)); cont.replaceChildren(); mensualidad(cont); };
-  const lis = internosDelMes(m), tild = id => store.buscar("mensualidad", m + "|" + id);
-  const hechos = lis.filter(i => tild(i.id)).length;
+  const redibujar = () => { cont.replaceChildren(); mensualidad(cont); };
+  const ir = n => { mesSel = mesDe(new Date(y, mm - 1 + n, 1)); redibujar(); };
+  const tild = id => store.buscar("mensualidad", m + "|" + id);
+  const esGrupo = i => grupo === "MIDES" ? i.tipo === "MIDES" : i.tipo !== "MIDES";
+  // entra en el mes si ya había ingresado el día de cobro y no se fue antes de ese día
+  const lis = internosDelMes(m).filter(esGrupo).filter(i => { const c = diaCobro(i, y, mm);
+    return parse(i.ingreso) <= c && !(i.egreso && parse(i.egreso.fecha) < c); });
+  const hechos = lis.filter(i => tild(i.id)).length, atras = lis.filter(i => !tild(i.id) && diaCobro(i, y, mm) < hoy0()).length;
+  const cuenta = g => internosDelMes(m).filter(i => g === "MIDES" ? i.tipo === "MIDES" : i.tipo !== "MIDES").length;
   cont.append(h("h1", null, "📅 Mensualidad"),
+    h("style", null, `.mens .det.ok{color:var(--ok,#2ea043);font-weight:600}.mens .det.hoy{background:var(--acc);color:#281a08;border-radius:6px;padding:0 6px;font-weight:700;display:inline-block}
+      .mens .det.pronto{background:var(--warn);color:var(--warnx);border-radius:6px;padding:0 6px;font-weight:700;display:inline-block}.mens .det.atras{background:#d73a49;color:#fff;border-radius:6px;padding:0 6px;font-weight:700;display:inline-block}
+      .mens .dia{min-width:44px;text-align:center;font-weight:800;font-size:20px;line-height:1}.mens .dia small{display:block;font-size:10px;font-weight:600;opacity:.7}`),
+    h("div", { class: "chips" }, ["Privado", "MIDES"].map(g => h("button", { class: "chip" + (grupo === g ? " on" : ""), onclick: () => { grupo = g; redibujar(); } },
+      (g === "Privado" ? "💵 Privados" : "🏛 MIDES") + " (" + cuenta(g) + ")"))),
     h("div", { class: "row", style: { margin: "8px 0" } }, h("button", { class: "btn chico", onclick: () => ir(-1) }, "‹"), h("h2", { style: { flex: 1, textAlign: "center" } }, nombreMes(m)), h("button", { class: "btn chico", onclick: () => ir(1) }, "›")),
     h("div", { class: "progreso" }, h("i", { style: { width: (lis.length ? hechos / lis.length * 100 : 0) + "%" } })),
-    h("p", { class: "small mut" }, hechos + " de " + lis.length + " tildados"),
-    h("div", { class: "lista" }, lis.map(i => { const t = tild(i.id);
+    h("p", { class: "small mut" }, hechos + " de " + lis.length + " pagaron" + (atras ? " · " : ""), atras ? h("b", { style: { color: "#d73a49" } }, atras + " atrasado" + (atras > 1 ? "s" : "")) : null),
+    h("p", { class: "small mut" }, grupo === "MIDES" ? "Pago del MIDES: el mismo día de su ingreso, todos los meses." : "Se cobra el mismo día de su ingreso, todos los meses (si entró el 20, paga el 20)."),
+    lis.length ? null : h("p", { class: "mut" }, "Nadie en este grupo ese mes."),
+    h("div", { class: "lista mens" }, lis.map(i => { const t = tild(i.id), c = diaCobro(i, y, mm), e = estado(i, y, mm, t);
       return h("label", { class: "int", style: { cursor: admin ? "pointer" : "default" } },
-        h("input", { type: "checkbox", checked: !!t, disabled: !admin, style: { width: "22px", height: "22px" }, onchange: e => {
-          if (e.target.checked) store.guardar("mensualidad", { id: m + "|" + i.id, mes: m, internoId: i.id, nombre: i.nombre, tildado: new Date().toISOString(), por: store.usuario().nombre }, { accion: "Mensualidad tildada", detalle: i.nombre + " (" + nombreMes(m) + ")", internoId: i.id });
+        h("input", { type: "checkbox", checked: !!t, disabled: !admin, style: { width: "22px", height: "22px" }, onchange: ev => {
+          if (ev.target.checked) store.guardar("mensualidad", { id: m + "|" + i.id, mes: m, internoId: i.id, nombre: i.nombre, tipo: i.tipo, tildado: new Date().toISOString(), por: store.usuario().nombre }, { accion: "Mensualidad pagada", detalle: i.nombre + " (" + nombreMes(m) + ")", internoId: i.id });
           else store.borrar("mensualidad", m + "|" + i.id, { accion: "Mensualidad destildada", detalle: i.nombre + " (" + nombreMes(m) + ")", internoId: i.id });
-          toast("Guardado"); } }),
-        h("div", null, h("div", { class: "nom" }, i.nombre, " ", h("span", { class: "tag " + (i.tipo === "MIDES" ? "mides" : "priv") }, i.tipo)),
-          h("div", { class: "det" }, t ? "✓ " + new Date(t.tildado).toLocaleDateString("es-UY") + " · " + t.por : "Sin tildar")));
+          toast("Guardado"); redibujar(); } }),
+        h("div", { class: "dia" }, c.getDate(), h("small", null, MESES[c.getMonth()].slice(0, 3))),
+        h("div", null, h("div", { class: "nom" }, i.nombre, i.estado !== "activo" ? h("span", { class: "tag" }, " egresó") : null),
+          h("div", { class: "det " + e.cls }, e.txt)));
     })));
 }
 
@@ -52,4 +75,13 @@ export function planilla(cont) {
       @media print{@page{size:A4 landscape;margin:8mm}.planilla{font-size:8px}.planilla th,.planilla td{border-color:#555}main{padding:0}}`),
     h("div", { class: "print-cab" }, h("h1", null, "Planilla de suministros · " + nombreMes(m)), h("p", { class: "small mut" }, "✓ dada · ✗ no la tomó · S de salida · — no estaba en la casa")),
     h("div", { style: { overflowX: "auto" } }, filas.length ? tabla : h("p", { class: "mut" }, "Nadie tiene medicación cargada ese mes.")));
+}
+
+/* Para la pantalla Hoy: a quién le toca la mensualidad este mes y no pagó (hoy, atrasados, próximos 3 días) */
+export function pendientesMensualidad() {
+  const hoy = hoy0(), m = mesDe(hoy), [y, mm] = m.split("-").map(Number);
+  return internosDelMes(m).filter(i => i.estado === "activo").map(i => {
+    const c = diaCobro(i, y, mm), d = Math.round((c - hoy) / 864e5);
+    return { i, d, mides: i.tipo === "MIDES", pago: !!store.buscar("mensualidad", m + "|" + i.id) };
+  }).filter(x => !x.pago && parse(x.i.ingreso) <= diaCobro(x.i, y, mm) && x.d <= 3).sort((a, b) => a.d - b.d);
 }

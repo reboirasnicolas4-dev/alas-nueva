@@ -4,6 +4,7 @@ import { hoy0, days, fd, addD } from "../logic/fechas.js";
 import { activos, calc, ficha } from "./internos.js";
 import { cuenta } from "./medicacion.js";
 import { tomaPorHora } from "../logic/fechas.js";
+import { pendientesMensualidad } from "./mensual.js";
 
 export function vistaHoy(cont, { ir }) {
   const hoy = hoy0(), u = store.usuario();
@@ -22,6 +23,8 @@ export function vistaHoy(cont, { ir }) {
   const persona = (i, txt) => h("li", null, h("button", { class: "int", style: { border: 0, padding: "2px 0", background: "none" }, onclick: () => ficha(i) },
     h("b", null, nombreCorto(i.nombre)), h("span", { class: "spacer" }), h("span", { class: "small mut" }, txt)));
 
+  const mens = store.puede("editar") ? pendientesMensualidad() : [];
+  const txtMens = x => (x.mides ? "MIDES · " : "") + (x.d === 0 ? "hoy" : x.d < 0 ? "atrasado " + (-x.d) + " d" : cuando(x.d));
   const pct = ct.tot ? ct.hechas / ct.tot : 0;
   cont.append(
     h("p", { class: "mut", style: { margin: "0 0 2px" } }, "Hola, " + u.nombre.split(" ")[0]),
@@ -45,5 +48,7 @@ export function vistaHoy(cont, { ir }) {
       h("div", { class: "card" }, h("h3", null, "📅 Salen en los próximos 7 días"),
         salen.length ? h("ul", { class: "lim" }, salen.map(({ i, e, ds }) => persona(i, cuando(ds) + (i.horaSal && ds === days(hoy, e.d) ? " · " + i.horaSal : "")))) : h("p", { class: "mut" }, "Nadie sale esta semana.")),
       h("div", { class: "card" }, h("h3", null, "🏁 Terminan pronto"),
-        terminan.length ? h("ul", { class: "lim" }, terminan.map(({ i, c }) => persona(i, fd(c.fin)))) : h("p", { class: "mut" }, "Nadie termina en los próximos 10 días."))));
+        terminan.length ? h("ul", { class: "lim" }, terminan.map(({ i, c }) => persona(i, fd(c.fin)))) : h("p", { class: "mut" }, "Nadie termina en los próximos 10 días.")),
+      store.puede("editar") ? h("div", { class: "card" }, h("h3", { style: { cursor: "pointer" }, onclick: () => ir("mas", "mensualidad") }, "💵 Mensualidad ›"),
+        mens.length ? h("ul", { class: "lim" }, mens.map(x => persona(x.i, txtMens(x)))) : h("p", { class: "mut" }, "Nadie debe ni le toca en los próximos 3 días.")) : null));
 }
