@@ -120,7 +120,7 @@ export function ficha(it, pest = "datos") {
       h("button", { class: "btn", onclick: () => { p.cerrar(); egreso(it); } }, "Dar de egreso"),
       h("button", { class: "btn", onclick: () => verFicha(it) }, "📋 Ficha de ingreso"),
       h("span", { class: "spacer" }),
-      h("button", { class: "btn peligro chico", onclick: () => borrarPorError(it, p) }, "Borrar (se cargó por error)")) : null);
+      h("button", { class: "btn peligro chico", onclick: () => borrarPorError(it, p) }, "Borrar (solo si se cargó por error)")) : null);
   const deLaFicha = () => { if (!admin) return []; const d = datosFicha(it); if (!d) return [];
     const fila = (t, v) => v ? [h("dt", null, t), h("dd", null, v)] : [];
     return [...fila("Contacto", [d.refNombre, d.refVinculo ? "(" + d.refVinculo + ")" : "", d.refTelefono].filter(Boolean).join(" ")),
@@ -241,9 +241,12 @@ export function egreso(it) {
     store.guardar("internos", it, { accion: "Egreso", detalle: it.nombre + ": " + motivo + (nota ? " · " + nota : "") });
     toast("Egreso anotado. Queda en Egresados con todo su historial."); p.cerrar(); } },
     campo("Fecha de egreso", h("input", { type: "date", name: "fecha", value: iso(hoy0()) })),
-    campo("Motivo", h("select", { name: "motivo", onchange: e => dest.classList.toggle("hidden", e.target.value !== "Terminó tratamiento") }, motivos.map(m => h("option", null, m)))),
+    // Si ya cumplió el tratamiento, el motivo viene puesto en «Terminó tratamiento»; si no, hay que elegirlo
+    campo("Motivo", h("select", { name: "motivo", required: true, onchange: e => dest.classList.toggle("hidden", e.target.value !== "Terminó tratamiento") },
+      calc(it).terminado ? null : h("option", { value: "", selected: true }, "Elegí por qué se va…"),
+      motivos.map(m => h("option", { selected: calc(it).terminado && m === "Terminó tratamiento" }, m)))),
     campo("Nota (opcional)", h("textarea", { name: "nota", rows: 2 })),
-    (dest = h("label", { class: "f row" }, h("input", { type: "checkbox", name: "destallo" }), "Sigue haciendo el destallo")),
+    (dest = h("label", { class: "f row" + (calc(it).terminado ? "" : " hidden") }, h("input", { type: "checkbox", name: "destallo" }), "Sigue haciendo el destallo")),
     h("button", { class: "btn pri", style: { width: "100%" } }, "Dar de egreso"));
   var dest;
   const p = hoja("Egreso de " + nombreCorto(it.nombre), f);
