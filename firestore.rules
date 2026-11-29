@@ -24,7 +24,7 @@ service cloud.firestore {
     // Bitácora: todo el equipo anota; corregir o anular, solo Admin
     match /bitacora/{id} {
       allow read, create: if aprobado();
-      allow update, delete: if admin();
+      allow update: if admin();   // corregir o anular; borrar no (queda todo)
     }
     // Registro (quién hizo qué): todos los aprobados dejan constancia; nadie lo cambia ni lo borra
     match /registro/{id} { allow create: if aprobado(); }
@@ -52,9 +52,10 @@ service cloud.firestore {
     match /borradores/{id} { allow read: if admin(); }
     match /mensualidad/{id} { allow read: if admin(); }
     match /registro/{id} { allow read: if admin(); }
+    match /papelera/{id} { allow read: if admin(); }
     match /{col}/{id} {
-      allow read: if aprobado() && !(col in ['fichas', 'borradores', 'mensualidad', 'registro']);
-      allow write: if admin() && !(col in ['usuarios', 'registro']);   // el registro no se cambia ni se borra
+      allow read: if aprobado() && !(col in ['fichas', 'borradores', 'mensualidad', 'registro', 'papelera']);
+      allow write: if admin() && !(col in ['usuarios', 'registro', 'bitacora']);   // el registro no se cambia ni se borra
     }
   }
 }
