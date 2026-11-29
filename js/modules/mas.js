@@ -98,6 +98,12 @@ function ajustes(cont) {
         num("salidasCortas", "Cuántas salidas cortas", 0, 10), num("diasSalidaCorta", "Salida corta: vuelve a los (días)", 1, 14), num("diasSalidaLarga", "Salida larga: vuelve a los (días)", 1, 21),
         num("avisoFinDias", "Amarillo en finalización (días antes)", 0, 60), num("avisoSalidaDias", "Amarillo en próxima salida (días antes)", 0, 30))),
     h("div", { class: "card" }, h("h3", null, "Fechas especiales de salidas"), exc),
+    h("div", { class: "card" }, h("h3", null, "Cuartos"), (() => { const cu = a.cuartos = Object.assign({ camasTropilla: 14, camas: { "0": 4, "1": 6, "2": 6, "3": 4, "4": 6 }, mesesCuarto3: 6, sectores: ["Cocina", "Huerta", "Almox", "Panadería", "Animales"], manuales: ["3"] }, a.cuartos || {});
+      return h("div", { class: "grid", style: { gap: "0 12px" } },
+        campo("Camas en Tropilla", h("input", { type: "number", min: 0, value: cu.camasTropilla, oninput: e => { cu.camasTropilla = Number(e.target.value); } })),
+        Object.keys(cu.camas).map(k => campo("Camas en cuarto " + k, h("input", { type: "number", min: 0, value: cu.camas[k], oninput: e => { cu.camas[k] = Number(e.target.value); } }))),
+        campo("Cuarto 3: meses recomendados", h("input", { type: "number", min: 0, value: cu.mesesCuarto3, oninput: e => { cu.mesesCuarto3 = Number(e.target.value); } })),
+        campo("Sectores (separados por coma)", h("input", { type: "text", value: cu.sectores.join(", "), oninput: e => { cu.sectores = e.target.value.split(",").map(x => x.trim()).filter(Boolean); } }))); })()),
     h("div", { class: "card" }, h("h3", null, "Motivos de egreso"), campo("Uno por línea", h("textarea", { oninput: e => { a.motivosEgreso = e.target.value.split("\n").map(x => x.trim()).filter(Boolean); } }, a.motivosEgreso.join("\n")))),
     h("button", { class: "btn pri", onclick: () => { store.guardarAjustes(a); toast("Ajustes guardados"); } }, "Guardar ajustes"));
 }

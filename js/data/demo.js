@@ -32,10 +32,13 @@ export function datosDePrueba() {
   const entregas = [];
   internos.slice(12).forEach(x => { if (x.meds.desayuno) entregas.push({ id: "m" + x.id, fecha: iso(hoy), toma: "desayuno", internoId: x.id, estado: "dada", motivo: "", usuario: "Prueba", hora: "08:40" }); });
 
+  const turnos = [[2, 0, "10:30", "San José", "Psiquiatra", "sin", 300], [5, 3, "08:00", "Montevideo", "Odontólogo", "pedido", 500], [1, 6, "14:00", "Policlínica", "Médico general", "recibido", 200]]
+    .map(([d, n, hora, lugar, esp, viatico, monto], k) => ({ id: "t" + k, internoId: internos[n].id, nombre: internos[n].nombre, fecha: iso(addD(hoy, d)), hora, lugar, especialidad: esp,
+      acompana: k === 2 ? "Operador de guardia" : "", medio: k === 2 ? "camioneta" : "", sale: "", lleva: ["Cédula"], monto: String(monto), familia: "Madre", telefono: "", viatico, estado: "pendiente", notas: "", anotadoPor: "Prueba" }));
   const usuarios = [
     { id: "u1", nombre: "Nicolás (prueba)", email: "dueno@prueba", rol: "Dueño" },
     { id: "u2", nombre: "Admin de prueba", email: "admin@prueba", rol: "Admin" },
     { id: "u3", nombre: "Usuario de prueba", email: "usuario@prueba", rol: "Usuario" }
   ];
-  return { internos: [...internos, ...egresados], cuartos, entregas, usuarios, registro: [], turnos: [], productos: [], movimientos: [], bitacora: [], tareas: [], fichas: [], mensualidad: [] };
+  return { internos: [...internos, ...egresados], cuartos, entregas, usuarios, registro: [], turnos, rotaciones: [], nojuntar: [], productos: [], movimientos: [], bitacora: [], tareas: [], fichas: [], mensualidad: [] };
 }

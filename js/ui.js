@@ -1,4 +1,6 @@
 // Ayudas para armar pantallas sin riesgo (los datos nunca se insertan como HTML)
+// append/replaceChildren ignoran los vacíos (null/false), así no aparece "null" en pantalla
+for (const m of ["append", "replaceChildren"]) { const o = Element.prototype[m]; Element.prototype[m] = function (...n) { return o.apply(this, n.flat(Infinity).filter(x => x != null && x !== false)); }; }
 export function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {

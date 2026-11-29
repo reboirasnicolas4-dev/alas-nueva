@@ -67,3 +67,18 @@ test("orden: el que más tiempo lleva primero", () => {
   const l = [{ nombre: "B", ingreso: "2026-05-01" }, { nombre: "A", ingreso: "2026-02-10" }];
   assert.deepEqual(l.sort(porIngreso).map(x => x.nombre), ["A", "B"]);
 });
+
+import { rotar, lugarDe, CUARTOS_DEF } from "../js/logic/cuartos.js";
+test("rotación: respeta camas, no juntar, Tropilla y cuarto 3", () => {
+  let s = 3; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  const ps = Array.from({ length: 22 }, (_, i) => ({ id: "p" + i }));
+  const A = {}; ps.forEach((p, i) => A[p.id] = i < 4 ? { sector: "Cocina" } : i < 6 ? { cuarto: "3" } : { cuarto: ["0", "1", "2", "4"][i % 4] });
+  const nj = [{ a: "p8", b: "p9" }, { a: "p10", b: "p11" }];
+  const r = rotar(ps, A, CUARTOS_DEF, nj, rnd);
+  for (const k of ["0", "1", "2", "4"]) assert.ok(Object.values(r.reparto).filter(v => v === k).length <= CUARTOS_DEF.camas[k]);
+  assert.ok(!("p0" in r.reparto) && !("p4" in r.reparto), "Tropilla y cuarto 3 no rotan");
+  assert.equal(r.choques, 0);
+  assert.notEqual(r.reparto.p8, r.reparto.p9);
+  assert.equal(r.quedan, 0, "todos cambian de cuarto");
+  assert.equal(lugarDe({ sector: "Huerta" }), "tropilla");
+});
