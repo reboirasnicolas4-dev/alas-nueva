@@ -145,7 +145,7 @@ function vistaSectores(cont) {
     h("div", { class: "grid" }, C.sectores.map(s => { const q = enSector(s);
       return h("div", { class: "card" }, h("div", { class: "row" }, h("h3", null, s), h("span", { class: "spacer" }), h("span", { class: "tag" }, q.length)),
         q.length ? h("div", { class: "lista", style: { marginTop: "8px" } }, q.map(i => h("button", { class: "int", style: { padding: "6px 10px" }, onclick: () => admin ? menuPersona(i) : null }, avatar(i),
-          h("div", null, h("div", { class: "nom" }, i.nombre), h("div", { class: "det" }, fullM(parse(i.ingreso), hoy0()) + " meses en la casa"))))) : h("p", { class: "mut small", style: { margin: "8px 0" } }, "Nadie todavía."),
+          h("div", null, h("div", { class: "nom" }, i.nombre), h("div", { class: "det" }, (m => m + (m === 1 ? " mes" : " meses") + " en la casa")(fullM(parse(i.ingreso), hoy0()))))))) : h("p", { class: "mut small", style: { margin: "8px 0" } }, "Nadie todavía."),
         admin ? h("button", { class: "btn chico", style: { marginTop: "6px" }, onclick: () => elegir(s) }, "＋ Agregar") : null); })),
     h("div", { class: "card" }, h("h3", null, "Sin sector (" + sinSector.length + ")"),
       h("p", { class: "small mut" }, sinSector.map(i => nombreCorto(i.nombre)).join(", ") || "Todos tienen sector.")));
