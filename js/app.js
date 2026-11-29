@@ -5,7 +5,7 @@ import { vistaInternos } from "./modules/internos.js";
 import { vistaMedicacion } from "./modules/medicacion.js";
 import { vistaMas } from "./modules/mas.js";
 
-export const VERSION = "0.2.0";
+export const VERSION = "0.2.1";
 
 // Módulos de la app. Los que tienen "pronto" se construyen en las próximas etapas.
 const MODULOS = [
