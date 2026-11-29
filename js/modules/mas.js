@@ -1,0 +1,117 @@
+import { h, hoja, toast, confirmar, avatar, campo, nombreCorto } from "../ui.js";
+import * as store from "../data/store.js";
+import { fd, parse, porIngreso, iso, hoy0 } from "../logic/fechas.js";
+import { ficha } from "./internos.js";
+import { salir, VERSION } from "../app.js";
+
+const SECCIONES = [
+  ["egresados", "🎓", "Egresados", "Los que ya se fueron, con su historial"],
+  ["destallo", "🤝", "Destallo", "Los que están haciendo el destallo"],
+  ["registro", "🕘", "Registro", "Quién cambió qué y cuándo"],
+  ["ajustes", "⚙", "Ajustes", "Tratamiento, salidas, fechas especiales, motivos", "editar"],
+  ["usuarios", "👤", "Usuarios", "Quién entra y con qué permiso", "dueno"],
+  ["apariencia", "🌓", "Apariencia", "Clara, oscura o como el celular"]
+];
+
+export function vistaMas(cont, { sub, ir }) {
+  const s = SECCIONES.find(x => x[0] === sub);
+  if (s) { cont.append(h("button", { class: "btn chico", style: { marginBottom: "12px" }, onclick: () => ir("mas") }, "‹ Más")); ({ egresados, destallo, registro, ajustes, usuarios, apariencia })[s[0]](cont); return; }
+  cont.append(h("h1", { style: { marginBottom: "12px" } }, "Más"),
+    h("div", { class: "lista" }, SECCIONES.filter(x => !x[4] || (x[4] === "dueno" ? store.esDueno() : store.puede(x[4]))).map(([id, ic, n, d]) =>
+      h("button", { class: "int", onclick: () => ir("mas", id) }, h("div", { class: "av", style: { background: "var(--card2)", color: "var(--ink)" } }, ic),
+        h("div", null, h("div", { class: "nom" }, n), h("div", { class: "det" }, d)), h("span", { class: "der mut" }, "›")))),
+    h("div", { class: "card", style: { marginTop: "16px" } },
+      h("p", { class: "small mut", style: { marginTop: 0 } }, "Modo prueba · versión " + VERSION + " · los datos son inventados."),
+      h("div", { class: "row wrap" },
+        h("button", { class: "btn", onclick: async () => { if (await confirmar("Volver a empezar", "Se borran los cambios de prueba y vuelven los datos inventados del principio.", { si: "Volver a empezar" })) { store.reiniciarPrueba(); toast("Datos de prueba reiniciados"); } } }, "↺ Reiniciar datos de prueba"),
+        h("button", { class: "btn", onclick: salir }, "Salir"))));
+}
+
+let fMot = "", fTipo = "";
+function egresados(cont) {
+  const eg = store.lista("internos").filter(x => x.estado === "egresado").sort((a, b) => b.egreso.fecha.localeCompare(a.egreso.fecha));
+  const motivos = [...new Set(eg.map(x => x.egreso.motivo))];
+  const pintar = () => {
+    lista.replaceChildren(...eg.filter(x => (!fMot || x.egreso.motivo === fMot) && (!fTipo || x.tipo === fTipo)).map(x =>
+      h("button", { class: "int", onclick: () => ficha(x) }, avatar(x), h("div", null, h("div", { class: "nom" }, x.nombre), h("div", { class: "det" }, x.egreso.motivo + (x.egreso.nota ? " · " + x.egreso.nota : ""))),
+        h("div", { class: "der" }, fd(parse(x.egreso.fecha)), h("div", { class: "mut" }, x.tipo)))));
+    if (!lista.children.length) lista.append(h("div", { class: "vacio" }, "No hay egresados con ese filtro."));
+  };
+  const lista = h("div", { class: "lista" });
+  cont.append(h("h1", null, "Egresados"),
+    h("div", { class: "row wrap", style: { margin: "10px 0" } },
+      h("select", { style: { width: "auto" }, onchange: e => { fMot = e.target.value; pintar(); } }, h("option", { value: "" }, "Todos los motivos"), motivos.map(m => h("option", { selected: fMot === m }, m))),
+      h("select", { style: { width: "auto" }, onchange: e => { fTipo = e.target.value; pintar(); } }, h("option", { value: "" }, "Todos los tipos"), ["Privado", "MIDES"].map(m => h("option", { selected: fTipo === m }, m)))),
+    lista);
+  pintar();
+}
+
+function destallo(cont) {
+  const ds = store.lista("internos").filter(x => x.destallo).sort((a, b) => (a.destallo.hasta ? 1 : 0) - (b.destallo.hasta ? 1 : 0) || a.destallo.desde.localeCompare(b.destallo.desde));
+  const admin = store.puede("editar");
+  cont.append(h("h1", null, "Destallo"), h("p", { class: "mut" }, "Etapa 4 opcional: 3 meses más como parte del equipo."),
+    ds.length ? h("div", { class: "lista" }, ds.map(x => h("div", { class: "int", style: { cursor: "default" } }, avatar(x),
+      h("div", null, h("div", { class: "nom" }, x.nombre), h("div", { class: "det" }, "Desde el " + fd(parse(x.destallo.desde)) + (x.destallo.hasta ? " · terminó el " + fd(parse(x.destallo.hasta)) + " (" + x.destallo.motivo + ")" : "") + (x.destallo.nota ? " · " + x.destallo.nota : ""))),
+      admin && !x.destallo.hasta ? h("button", { class: "btn chico der", onclick: () => baja(x) }, "Dar de baja") : null))) : h("div", { class: "vacio" }, "Nadie está haciendo el destallo."));
+  function baja(x) {
+    const f = h("form", { onsubmit: e => { e.preventDefault(); x.destallo = Object.assign({}, x.destallo, { hasta: f.elements.fecha.value, motivo: f.elements.motivo.value, notaSalida: f.elements.nota.value.trim() });
+      store.guardar("internos", x, { accion: "Baja del destallo", detalle: x.nombre + ": " + x.destallo.motivo }); p.cerrar(); toast("Anotado"); } },
+      campo("Fecha", h("input", { type: "date", name: "fecha", value: iso(hoy0()) })),
+      campo("Motivo", h("select", { name: "motivo" }, ["Terminó el destallo", "Se fue antes", "Otro"].map(m => h("option", null, m)))),
+      campo("Nota", h("input", { type: "text", name: "nota" })), h("button", { class: "btn pri", style: { width: "100%" } }, "Dar de baja"));
+    const p = hoja("Baja del destallo: " + nombreCorto(x.nombre), f);
+  }
+}
+
+function registro(cont) {
+  const rs = store.lista("registro"); let q = "";
+  const lista = h("ul", { class: "lim card" });
+  const pintar = () => lista.replaceChildren(...rs.filter(r => !q || (r.accion + r.detalle + r.usuario).toLowerCase().includes(q)).slice(0, 400).map(r =>
+    h("li", null, h("span", { class: "small mut num", style: { minWidth: "92px" } }, new Date(r.fecha).toLocaleString("es-UY", { dateStyle: "short", timeStyle: "short" })),
+      h("span", null, h("b", null, r.accion), r.detalle ? " · " + r.detalle : ""), h("span", { class: "spacer" }), h("span", { class: "small mut" }, r.usuario))));
+  cont.append(h("h1", null, "Registro"), h("div", { class: "buscar", style: { marginTop: "10px" } }, h("input", { type: "text", placeholder: "Buscar en el registro", oninput: e => { q = e.target.value.toLowerCase(); pintar(); } })), lista);
+  pintar(); if (!rs.length) lista.replaceChildren(h("li", { class: "mut" }, "Todavía no hay cambios."));
+}
+
+function ajustes(cont) {
+  const a = JSON.parse(JSON.stringify(store.ajustes()));
+  a.motivosEgreso = a.motivosEgreso || ["Terminó tratamiento", "Se fue antes", "Estalló", "Derivado", "Otro"];
+  const num = (k, t, min, max) => campo(t, h("input", { type: "number", min, max, value: a[k], oninput: e => { a[k] = Number(e.target.value); } }));
+  const exc = h("div");
+  const pintarExc = () => exc.replaceChildren(...a.excepciones.map((x, n) => h("div", { class: "card row wrap", style: { padding: "10px" } },
+    h("span", null, h("b", null, `${x.desde}–${x.hasta}/${String(x.mes).padStart(2, "0")}/${x.anio}`), " → ", x.dia ? "salen el " + x.dia : "no salen", x.nota ? h("span", { class: "mut" }, " · " + x.nota) : ""),
+    h("span", { class: "spacer" }), h("button", { class: "btn chico peligro", onclick: () => { a.excepciones.splice(n, 1); pintarExc(); } }, "Quitar"))),
+    h("button", { class: "btn chico", onclick: nuevaExc }, "＋ Agregar fecha especial"));
+  function nuevaExc() {
+    const f = h("form", { onsubmit: e => { e.preventDefault(); const v = k => Number(f.elements[k].value);
+      a.excepciones.push({ anio: v("anio"), mes: v("mes"), desde: v("desde"), hasta: v("hasta"), dia: v("dia"), nota: f.elements.nota.value.trim() }); p.cerrar(); pintarExc(); } },
+      h("p", { class: "small mut" }, "Las salidas que caen entre esos días se pasan al día que pongas. Con 0, ese período no salen."),
+      h("div", { class: "row" }, campo("Año", h("input", { type: "number", name: "anio", value: new Date().getFullYear() })), campo("Mes (1 a 12)", h("input", { type: "number", name: "mes", min: 1, max: 12, value: new Date().getMonth() + 1 }))),
+      h("div", { class: "row" }, campo("Desde el día", h("input", { type: "number", name: "desde", min: 1, max: 31 })), campo("Hasta el día", h("input", { type: "number", name: "hasta", min: 1, max: 31 })), campo("Salen el día", h("input", { type: "number", name: "dia", min: 0, max: 31, value: 0 }))),
+      campo("Nota", h("input", { type: "text", name: "nota", placeholder: "Ej.: Fiestas" })), h("button", { class: "btn pri", style: { width: "100%" } }, "Agregar"));
+    const p = hoja("Fecha especial de salidas", f);
+  }
+  pintarExc();
+  cont.append(h("h1", null, "Ajustes"), h("p", { class: "mut" }, "Cambiar esto recalcula todas las fechas al instante. Queda anotado en Registro."),
+    h("div", { class: "card" }, h("h3", null, "Tratamiento y salidas"),
+      h("div", { class: "grid", style: { gap: "0 12px" } }, num("mesesTratamiento", "Duración del tratamiento (meses)", 1, 24), num("mesesPrimeraSalida", "Primera salida a los (meses)", 1, 12),
+        num("salidasCortas", "Cuántas salidas cortas", 0, 10), num("diasSalidaCorta", "Salida corta: vuelve a los (días)", 1, 14), num("diasSalidaLarga", "Salida larga: vuelve a los (días)", 1, 21),
+        num("avisoFinDias", "Amarillo en finalización (días antes)", 0, 60), num("avisoSalidaDias", "Amarillo en próxima salida (días antes)", 0, 30))),
+    h("div", { class: "card" }, h("h3", null, "Fechas especiales de salidas"), exc),
+    h("div", { class: "card" }, h("h3", null, "Motivos de egreso"), campo("Uno por línea", h("textarea", { oninput: e => { a.motivosEgreso = e.target.value.split("\n").map(x => x.trim()).filter(Boolean); } }, a.motivosEgreso.join("\n")))),
+    h("button", { class: "btn pri", onclick: () => { store.guardarAjustes(a); toast("Ajustes guardados"); } }, "Guardar ajustes"));
+}
+
+function usuarios(cont) {
+  const us = store.lista("usuarios");
+  cont.append(h("h1", null, "Usuarios"), h("p", { class: "mut" }, "En la versión conectada, cada persona pide su usuario desde la pantalla de entrar y vos lo aprobás acá."),
+    h("div", { class: "lista" }, us.map(u => h("div", { class: "int", style: { cursor: "default" } }, avatar(u), h("div", null, h("div", { class: "nom" }, u.nombre), h("div", { class: "det" }, u.email)),
+      h("select", { class: "der", style: { width: "auto" }, disabled: u.rol === "Dueño", onchange: e => { u.rol = e.target.value; store.guardar("usuarios", u, { accion: "Cambió rol", detalle: u.nombre + " → " + u.rol }); toast("Rol cambiado"); } },
+        (u.rol === "Dueño" ? ["Dueño"] : ["Admin", "Usuario"]).map(r => h("option", { selected: u.rol === r }, r)))))));
+}
+
+function apariencia(cont) {
+  let t = ""; try { t = localStorage.getItem("alas-v2-tema") || ""; } catch (e) {}
+  cont.append(h("h1", null, "Apariencia"), h("div", { class: "chips" }, [["", "Como el celular"], ["claro", "Clara"], ["oscuro", "Oscura"]].map(([k, n]) =>
+    h("button", { class: "chip" + (t === k ? " on" : ""), onclick: () => { try { k ? localStorage.setItem("alas-v2-tema", k) : localStorage.removeItem("alas-v2-tema"); } catch (e) {} if (k) document.documentElement.dataset.tema = k; else delete document.documentElement.dataset.tema; cont.replaceChildren(); apariencia(cont); } }, n))));
+}
