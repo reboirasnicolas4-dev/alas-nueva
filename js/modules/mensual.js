@@ -25,8 +25,14 @@ function quienesPagan(m) {
 }
 const diaCobro = (i, y, mm) => new Date(y, mm - 1, Math.min(parse(i.ingreso).getDate(), new Date(y, mm, 0).getDate()));
 function estado(i, y, mm, t) {
-  if (t) return { txt: "✓ Pagó · " + new Date(t.tildado).toLocaleDateString("es-UY") + " · " + t.por, cls: "ok" };
+  const mides = i.tipo === "MIDES";
+  if (t) return { txt: (mides ? "✓ Avisado al jefe · " : "✓ Pagó · ") + new Date(t.tildado).toLocaleDateString("es-UY") + " · " + t.por, cls: "ok" };
   const d = Math.round((diaCobro(i, y, mm) - hoy0()) / 864e5);
+  if (mides) {
+    if (d === 0) return { txt: "Cumple fecha HOY: avisale al jefe", cls: "hoy" };
+    if (d < 0) return { txt: "Cumplió hace " + (-d) + (d === -1 ? " día" : " días") + " · falta avisar", cls: "atras" };
+    return { txt: "Cumple fecha en " + d + (d === 1 ? " día" : " días"), cls: d <= 3 ? "pronto" : "" };
+  }
   if (d === 0) return { txt: "Le toca HOY", cls: "hoy" };
   if (d < 0) return { txt: "Atrasado " + (-d) + (d === -1 ? " día" : " días"), cls: "atras" };
   return { txt: "Le toca en " + d + (d === 1 ? " día" : " días"), cls: d <= 3 ? "pronto" : "" };
@@ -49,13 +55,15 @@ export function mensualidad(cont) {
       (g === "Privado" ? "💵 Privados" : "🏛 MIDES") + " (" + cuenta(g) + ")"))),
     h("div", { class: "row", style: { margin: "8px 0" } }, h("button", { class: "btn chico", onclick: () => ir(-1) }, "‹"), h("h2", { style: { flex: 1, textAlign: "center" } }, nombreMes(m)), h("button", { class: "btn chico", onclick: () => ir(1) }, "›")),
     h("div", { class: "progreso" }, h("i", { style: { width: (lis.length ? hechos / lis.length * 100 : 0) + "%" } })),
-    h("p", { class: "small mut" }, hechos + " de " + lis.length + " pagaron" + (atras ? " · " : ""), atras ? h("b", { style: { color: "#d73a49" } }, atras + " atrasado" + (atras > 1 ? "s" : "")) : null),
-    h("p", { class: "small mut" }, grupo === "MIDES" ? "Pago del MIDES: el mismo día de su ingreso, todos los meses." : "Se cobra el mismo día de su ingreso, todos los meses (si entró el 20, paga el 20)."),
+    grupo === "MIDES"
+      ? h("p", { class: "small mut" }, hechos + " de " + lis.length + " avisados" + (atras ? " · " : ""), atras ? h("b", { style: { color: "#d73a49" } }, atras + " sin avisar") : null)
+      : h("p", { class: "small mut" }, hechos + " de " + lis.length + " pagaron" + (atras ? " · " : ""), atras ? h("b", { style: { color: "#d73a49" } }, atras + " atrasado" + (atras > 1 ? "s" : "")) : null),
+    h("p", { class: "small mut" }, grupo === "MIDES" ? "Recordatorio: los del MIDES cumplen fecha el mismo día de su ingreso cada mes. Avisale a tu jefe y tildá cuando le avisaste." : "Se cobra el mismo día de su ingreso, todos los meses (si entró el 20, paga el 20). El primer mes se cobra el día que entra. Si se va antes, no se devuelve nada."),
     lis.length ? null : h("p", { class: "mut" }, "Nadie en este grupo ese mes."),
     h("div", { class: "lista mens" }, lis.map(i => { const t = tild(i.id), c = diaCobro(i, y, mm), e = estado(i, y, mm, t);
       return h("label", { class: "int", style: { cursor: admin ? "pointer" : "default" } },
         h("input", { type: "checkbox", checked: !!t, disabled: !admin, style: { width: "22px", height: "22px" }, onchange: ev => {
-          if (ev.target.checked) store.guardar("mensualidad", { id: m + "|" + i.id, mes: m, internoId: i.id, nombre: i.nombre, tipo: i.tipo, tildado: new Date().toISOString(), por: store.usuario().nombre }, { accion: "Mensualidad pagada", detalle: i.nombre + " (" + nombreMes(m) + ")", internoId: i.id });
+          if (ev.target.checked) store.guardar("mensualidad", { id: m + "|" + i.id, mes: m, internoId: i.id, nombre: i.nombre, tipo: i.tipo, tildado: new Date().toISOString(), por: store.usuario().nombre }, { accion: i.tipo === "MIDES" ? "MIDES: avisado al jefe" : "Mensualidad pagada", detalle: i.nombre + " (" + nombreMes(m) + ")", internoId: i.id });
           else store.borrar("mensualidad", m + "|" + i.id, { accion: "Mensualidad destildada", detalle: i.nombre + " (" + nombreMes(m) + ")", internoId: i.id });
           toast("Guardado"); redibujar(); } }),
         h("div", { class: "dia" }, c.getDate(), h("small", null, MESES[c.getMonth()].slice(0, 3))),

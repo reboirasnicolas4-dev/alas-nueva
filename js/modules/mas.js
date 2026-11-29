@@ -9,7 +9,7 @@ import { vistaAvisos } from "../avisos.js";
 
 const SECCIONES = [
   ["ficha", "📋", "Fichas de ingreso", "Fichas guardadas y sin terminar, para ver, corregir o imprimir", "editar"],
-  ["mensualidad", "📅", "Mensualidad", "Privados y MIDES: a quién le toca y quién pagó"],
+  ["mensualidad", "📅", "Mensualidad", "Privados: quién pagó · MIDES: recordatorio para el jefe"],
   ["planilla", "🖨️", "Planilla de suministros", "Medicación del mes para imprimir"],
   ["egresados", "🎓", "Egresados", "Los que ya se fueron, con su historial"],
   ["destallo", "🤝", "Destallo", "Los que están haciendo el destallo"],

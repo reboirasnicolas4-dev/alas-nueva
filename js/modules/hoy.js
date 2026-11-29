@@ -25,7 +25,8 @@ export function vistaHoy(cont, { ir }) {
     h("b", null, nombreCorto(i.nombre)), h("span", { class: "spacer" }), h("span", { class: "small mut" }, txt)));
 
   const mens = store.puede("editar") ? pendientesMensualidad() : [];
-  const txtMens = x => (x.mides ? "MIDES · " : "") + (x.d === 0 ? "hoy" : x.d < 0 ? "atrasado " + (-x.d) + " d" : cuando(x.d));
+  const txtMens = x => x.mides ? "MIDES: cumple fecha " + (x.d === 0 ? "hoy" : x.d < 0 ? "(hace " + (-x.d) + " d, falta avisar)" : cuando(x.d))
+    : "paga " + (x.d === 0 ? "hoy" : x.d < 0 ? "· atrasado " + (-x.d) + " d" : cuando(x.d));
   const pct = ct.tot ? ct.hechas / ct.tot : 0;
   cont.append(
     h("p", { class: "mut", style: { margin: "0 0 2px" } }, "Hola, " + u.nombre.split(" ")[0]),
@@ -52,6 +53,6 @@ export function vistaHoy(cont, { ir }) {
         salen.length ? h("ul", { class: "lim" }, salen.map(({ i, e, ds }) => persona(i, cuando(ds) + (i.horaSal && ds === days(hoy, e.d) ? " · " + i.horaSal : "")))) : h("p", { class: "mut" }, "Nadie sale esta semana.")),
       h("div", { class: "card" }, h("h3", null, "🏁 Terminan pronto"),
         terminan.length ? h("ul", { class: "lim" }, terminan.map(({ i, c }) => persona(i, fd(c.fin)))) : h("p", { class: "mut" }, "Nadie termina en los próximos 10 días.")),
-      store.puede("editar") ? h("div", { class: "card" }, h("h3", { style: { cursor: "pointer" }, onclick: () => ir("mas", "mensualidad") }, "💵 Mensualidad ›"),
+      store.puede("editar") ? h("div", { class: "card" }, h("h3", { style: { cursor: "pointer" }, onclick: () => ir("mas", "mensualidad") }, "💵 Mensualidad y MIDES ›"),
         mens.length ? h("ul", { class: "lim" }, mens.map(x => persona(x.i, txtMens(x)))) : h("p", { class: "mut" }, "Nadie debe ni le toca en los próximos 3 días.")) : null));
 }
