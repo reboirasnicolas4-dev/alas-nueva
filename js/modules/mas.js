@@ -172,5 +172,7 @@ function papelera(cont) {
         if (store.buscar(x.col, doc.id)) { toast("Ya existe: no hace falta recuperarlo"); return; }
         if (!await confirmar("Recuperar", "¿Vuelve " + (NOMBRE_COL[x.col] || "esto").toLowerCase() + " «" + x.que + "» a la app, como estaba?", { si: "Recuperar" })) return;
         store.guardar(x.col, doc, { accion: "Recuperado de la papelera", detalle: (NOMBRE_COL[x.col] || x.col) + ": " + x.que, internoId: x.col === "internos" ? doc.id : doc.internoId || "" });
-        store.borrar("papelera", x.id); toast("Recuperado"); } }, "↩ Recuperar")))) : h("div", { class: "vacio" }, "La papelera está vacía."));
+        if (x.col === "internos") store.lista("turnos").filter(t => t.internoId === doc.id && t.estado === "cancelado" && t.resultado === "Interno borrado (cargado por error)")
+          .forEach(t => store.guardar("turnos", Object.assign(t, { estado: "pendiente", resultado: "" })));   // sus turnos vuelven; la cama hay que darla de nuevo
+        store.borrar("papelera", x.id); toast(x.col === "internos" ? "Recuperado. Acordate de darle cama en Cuartos." : "Recuperado"); } }, "↩ Recuperar")))) : h("div", { class: "vacio" }, "La papelera está vacía."));
 }
