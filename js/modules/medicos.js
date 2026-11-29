@@ -10,7 +10,8 @@ const MEDIOS = { camioneta: "🚐 Camioneta", "ómnibus": "🚌 Ómnibus", otro:
 let vista = "prox", mesVer = null, internoVer = "";
 
 const turnos = () => store.lista("turnos");
-const pendientes = () => turnos().filter(t => t.estado === "pendiente").sort((a, b) => (a.fecha + (a.hora || "")).localeCompare(b.fecha + (b.hora || "")));
+const sigueEnLaCasa = t => { const i = store.buscar("internos", t.internoId); return !i || i.estado === "activo"; };
+const pendientes = () => turnos().filter(t => t.estado === "pendiente" && sigueEnLaCasa(t)).sort((a, b) => (a.fecha + (a.hora || "")).localeCompare(b.fecha + (b.hora || "")));
 
 /** Lo que falta hacer para un turno (igual criterio que los avisos actuales) */
 export function falta(t, hoy = hoy0()) {
@@ -70,7 +71,7 @@ export function vistaMedicos(cont) {
     c.append(ts.length ? h("div", { class: "lista" }, ts.map(tarjeta)) : h("div", { class: "vacio" }, "No tiene turnos anotados."));
   }
   function plata(c) {
-    const ps = turnos().filter(t => t.viatico !== "no" && t.estado !== "nofue");
+    const ps = turnos().filter(t => t.viatico !== "no" && t.estado !== "nofue" && t.estado !== "cancelado" && (t.estado !== "pendiente" || sigueEnLaCasa(t)));
     const suma = k => ps.filter(t => t.viatico === k).reduce((s, t) => s + (Number(t.monto) || 0), 0);
     c.append(h("div", { class: "kpis" },
       h("div", { class: "kpi" }, h("b", null, "$" + suma("sin")), h("span", null, "falta pedir")),
@@ -90,7 +91,7 @@ function tarjeta(t) {
   const n = days(hoy0(), parse(t.fecha)), f = t.estado === "pendiente" ? falta(t) : [];
   return h("button", { class: "int", onclick: () => detalle(t) }, avatar(i),
     h("div", null, h("div", { class: "nom" }, t.nombre), h("div", { class: "det" }, [fd(parse(t.fecha)) + (t.hora ? " " + t.hora : ""), t.especialidad, t.lugar].filter(Boolean).join(" · ")),
-      h("div", { class: "small" }, t.estado === "fue" ? "✔ Fue" : t.estado === "nofue" ? "✖ No fue" : VIA[t.viatico] + (t.monto ? " $" + t.monto : ""))),
+      h("div", { class: "small" }, t.estado === "fue" ? "✔ Fue" : t.estado === "nofue" ? "✖ No fue" : t.estado === "cancelado" ? "Cancelado · " + (t.resultado || "") : VIA[t.viatico] + (t.monto ? " $" + t.monto : ""))),
     h("div", { class: "der" }, t.estado === "pendiente" ? (f.length ? h("span", { class: "amarillo" }, f.length + " pend.") : h("span", { class: "ok" }, "✔ listo")) : null,
       t.estado === "pendiente" && n >= 0 && n <= 1 ? h("div", { class: "small", style: { color: "var(--acc)", fontWeight: 700 } }, n ? "mañana" : "HOY") : null));
 }

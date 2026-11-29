@@ -89,9 +89,10 @@ function avisoSalidas() {
   return L.length ? avisar_("salidas", "🚪 Salidas", L.join("\n"), "salidas", esAdmin_) : 0;
 }
 
+function activos_() { const s = {}; leer_("internos").forEach(i => { if (i.estado === "activo") s[i.id] = true; }); return s; }
 function avisoMedicos() {
-  const hoy = hoy_(), manana = new Date().getHours() < 12, LLEVA = ["Cédula", "Carné de salud", "Estudios", "Receta"];
-  leer_("turnos").filter(t => t.estado === "pendiente" && t.fecha).forEach(t => {
+  const hoy = hoy_(), manana = new Date().getHours() < 12, LLEVA = ["Cédula", "Carné de salud", "Estudios", "Receta"], act = activos_();
+  leer_("turnos").filter(t => t.estado === "pendiente" && t.fecha && act[t.internoId]).forEach(t => {
     const n = Math.round((P_(t.fecha) - hoy) / 864e5);
     if ((n === 0 && !manana) || (n === -1 && manana)) { avisar_("medicos", "❔ ¿Fue " + t.nombre + " al médico?", (n === 0 ? "Era hoy" : "Era ayer") + (t.hora ? " a las " + t.hora : "") + ". Anotá en la app cómo salió.", "fue-" + t.id); return; }
     if (!((n === 5 && manana) || (n >= 0 && n <= 3))) return;
@@ -123,7 +124,8 @@ function resumenDiario() {
   const egresaron = ints.filter(i => i.egreso && i.egreso.fecha === sAyer).map(i => i.nombre + ": " + i.egreso.motivo + (i.egreso.nota ? " · " + i.egreso.nota : ""));
   const urg = leer_("bitacora").filter(b => b.tipo === "urgente" && !b.anulado && b.fecha.slice(0, 10) >= sAyer).map(b => b.nombre + ": " + b.texto.slice(0, 140));
   const noTomo = leer_("entregas").filter(e => e.fecha === sAyer && e.estado === "no").map(e => e.nombre + " (" + e.toma + ")" + (e.motivo ? ": " + e.motivo : ""));
-  const meds = leer_("turnos").filter(t => t.estado === "pendiente" && t.fecha >= ISO_(hoy) && t.fecha <= ISO_(ADD_D(hoy, 3))).map(t => t.fecha.slice(8, 10) + "/" + t.fecha.slice(5, 7) + " " + t.nombre + (t.especialidad ? " · " + t.especialidad : ""));
+  const enCasa = {}; act.forEach(i => enCasa[i.id] = true);
+  const meds = leer_("turnos").filter(t => t.estado === "pendiente" && enCasa[t.internoId] && t.fecha >= ISO_(hoy) && t.fecha <= ISO_(ADD_D(hoy, 3))).map(t => t.fecha.slice(8, 10) + "/" + t.fecha.slice(5, 7) + " " + t.nombre + (t.especialidad ? " · " + t.especialidad : ""));
   const bloque = (t, l) => "<h3 style='font-family:Georgia;margin:16px 0 4px'>" + t + "</h3>" + (l.length ? "<ul>" + l.map(x => "<li>" + String(x).replace(/</g, "&lt;") + "</li>").join("") + "</ul>" : "<p style='color:#888'>Nada.</p>");
   const html = "<div style='font-family:Arial;max-width:600px'><h2 style='font-family:Georgia;color:#7a4a12'>Alas de Libertad · resumen del " + Utilities.formatDate(hoy, ZONA, "dd/MM/yyyy") + "</h2><p>En la casa: <b>" + act.length + "</b></p>" +
     bloque("🚪 Salen hoy", salen) + bloque("🏠 Vuelven hoy", vuelven) + bloque("🏁 Terminan en 7 días", terminan) + bloque("➕ Ingresaron ayer", ingresaron) + bloque("➖ Egresaron ayer", egresaron) +

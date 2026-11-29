@@ -18,7 +18,8 @@ export function vistaHoy(cont, { ir }) {
     if (dv >= 0 && dv <= 7 && hoy >= e.d && c.afuera === e) vuelven.push({ i, e, dv });
   }));
   salen.sort((a, b) => a.ds - b.ds); vuelven.sort((a, b) => a.dv - b.dv);
-  const terminan = lis.filter(x => x.c.finPronto).sort((a, b) => a.c.fin - b.c.fin);
+  const yaTerminaron = lis.filter(x => x.c.terminado).sort((a, b) => a.c.fin - b.c.fin);
+  const terminan = lis.filter(x => x.c.finPronto && !x.c.terminado).sort((a, b) => a.c.fin - b.c.fin);
   const cuando = n => n === 0 ? "hoy" : n === 1 ? "mañana" : DIAS[addD(hoy, n).getDay()] + " " + fd(addD(hoy, n)).slice(0, 5);
   const persona = (i, txt) => h("li", null, h("button", { class: "int", style: { border: 0, padding: "2px 0", background: "none" }, onclick: () => ficha(i) },
     h("b", null, nombreCorto(i.nombre)), h("span", { class: "spacer" }), h("span", { class: "small mut" }, txt)));
@@ -31,6 +32,8 @@ export function vistaHoy(cont, { ir }) {
     h("h1", { style: { marginBottom: "14px" } }, fechaLarga(hoy)),
     store.esDueno() && store.lista("usuarios").some(x => x.rol === "Pendiente") ? h("button", { class: "banner", style: { width: "100%", textAlign: "left", cursor: "pointer" }, onclick: () => ir("mas", "usuarios") },
       "👤 Hay " + store.lista("usuarios").filter(x => x.rol === "Pendiente").length + " pedido(s) de usuario esperando tu aprobación ›") : null,
+    yaTerminaron.length ? h("div", { class: "banner", style: { borderColor: "var(--warn)" } }, h("b", null, "🏁 Ya terminaron los 9 meses y siguen como activos: "),
+      yaTerminaron.map(({ i, c }) => nombreCorto(i.nombre) + " (" + fd(c.fin) + ")").join(", "), ". Si ya se fueron, dales el egreso en su ficha.") : null,
     !lis.length && store.enModo() === "nube" ? h("div", { class: "banner" }, "Todavía no hay internos en la base nueva. Los datos reales se pasan solo cuando vos lo autorices.") : null,
     h("div", { class: "kpis" },
       h("div", { class: "kpi" }, h("b", null, lis.length), h("span", null, "en la casa")),

@@ -1,6 +1,6 @@
 import { h, toast, MESES, TOMAS } from "../ui.js";
 import * as store from "../data/store.js";
-import { hoy0, iso, parse, porIngreso, calcular } from "../logic/fechas.js";
+import { hoy0, iso, parse, porIngreso, calcular, addM } from "../logic/fechas.js";
 
 let mesSel = null;
 const mesDe = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
@@ -10,6 +10,19 @@ const internosDelMes = m => { const [y, mm] = m.split("-").map(Number), ini = ne
 
 /* ---------- Mensualidad: Privados y MIDES, se cobra el mismo día del ingreso cada mes ---------- */
 let grupo = "Privado";
+/* Quiénes pagan en el mes: solo los que están haciendo el tratamiento el día que les toca.
+   - Ya había ingresado ese día y el tratamiento todavía no terminó (los 9 meses).
+   - No están los egresados ni los del Destallo.
+   - En meses que ya pasaron se ve también a quien pagó y después se fue (queda la constancia). */
+function quienesPagan(m) {
+  const [y, mm] = m.split("-").map(Number), r = store.ajustes();
+  return internosDelMes(m).filter(i => {
+    const c = diaCobro(i, y, mm), fin = addM(parse(i.ingreso), r.mesesTratamiento || 9);
+    if (parse(i.ingreso) > c || c >= fin) return false;
+    if (i.estado === "activo") return true;
+    return !!store.buscar("mensualidad", m + "|" + i.id); // ya se fue: solo si quedó anotado que pagó
+  });
+}
 const diaCobro = (i, y, mm) => new Date(y, mm - 1, Math.min(parse(i.ingreso).getDate(), new Date(y, mm, 0).getDate()));
 function estado(i, y, mm, t) {
   if (t) return { txt: "✓ Pagó · " + new Date(t.tildado).toLocaleDateString("es-UY") + " · " + t.por, cls: "ok" };
@@ -25,11 +38,9 @@ export function mensualidad(cont) {
   const ir = n => { mesSel = mesDe(new Date(y, mm - 1 + n, 1)); redibujar(); };
   const tild = id => store.buscar("mensualidad", m + "|" + id);
   const esGrupo = i => grupo === "MIDES" ? i.tipo === "MIDES" : i.tipo !== "MIDES";
-  // entra en el mes si ya había ingresado el día de cobro y no se fue antes de ese día
-  const lis = internosDelMes(m).filter(esGrupo).filter(i => { const c = diaCobro(i, y, mm);
-    return parse(i.ingreso) <= c && !(i.egreso && parse(i.egreso.fecha) < c); });
+  const lis = quienesPagan(m).filter(esGrupo);
   const hechos = lis.filter(i => tild(i.id)).length, atras = lis.filter(i => !tild(i.id) && diaCobro(i, y, mm) < hoy0()).length;
-  const cuenta = g => internosDelMes(m).filter(i => g === "MIDES" ? i.tipo === "MIDES" : i.tipo !== "MIDES").length;
+  const cuenta = g => quienesPagan(m).filter(i => g === "MIDES" ? i.tipo === "MIDES" : i.tipo !== "MIDES").length;
   cont.append(h("h1", null, "📅 Mensualidad"),
     h("style", null, `.mens .det.ok{color:var(--ok,#2ea043);font-weight:600}.mens .det.hoy{background:var(--acc);color:#281a08;border-radius:6px;padding:0 6px;font-weight:700;display:inline-block}
       .mens .det.pronto{background:var(--warn);color:var(--warnx);border-radius:6px;padding:0 6px;font-weight:700;display:inline-block}.mens .det.atras{background:#d73a49;color:#fff;border-radius:6px;padding:0 6px;font-weight:700;display:inline-block}
@@ -48,7 +59,7 @@ export function mensualidad(cont) {
           else store.borrar("mensualidad", m + "|" + i.id, { accion: "Mensualidad destildada", detalle: i.nombre + " (" + nombreMes(m) + ")", internoId: i.id });
           toast("Guardado"); redibujar(); } }),
         h("div", { class: "dia" }, c.getDate(), h("small", null, MESES[c.getMonth()].slice(0, 3))),
-        h("div", null, h("div", { class: "nom" }, i.nombre, i.estado !== "activo" ? h("span", { class: "tag" }, " egresó") : null),
+        h("div", null, h("div", { class: "nom" }, i.nombre),
           h("div", { class: "det " + e.cls }, e.txt)));
     })));
 }
@@ -80,8 +91,8 @@ export function planilla(cont) {
 /* Para la pantalla Hoy: a quién le toca la mensualidad este mes y no pagó (hoy, atrasados, próximos 3 días) */
 export function pendientesMensualidad() {
   const hoy = hoy0(), m = mesDe(hoy), [y, mm] = m.split("-").map(Number);
-  return internosDelMes(m).filter(i => i.estado === "activo").map(i => {
-    const c = diaCobro(i, y, mm), d = Math.round((c - hoy) / 864e5);
+  return quienesPagan(m).filter(i => i.estado === "activo").map(i => {
+    const d = Math.round((diaCobro(i, y, mm) - hoy) / 864e5);
     return { i, d, mides: i.tipo === "MIDES", pago: !!store.buscar("mensualidad", m + "|" + i.id) };
-  }).filter(x => !x.pago && parse(x.i.ingreso) <= diaCobro(x.i, y, mm) && x.d <= 3).sort((a, b) => a.d - b.d);
+  }).filter(x => !x.pago && x.d <= 3).sort((a, b) => a.d - b.d);
 }

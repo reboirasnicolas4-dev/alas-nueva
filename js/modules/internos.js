@@ -38,7 +38,7 @@ export function vistaInternos(cont, { sub }) {
         h("thead", null, h("tr", null, ["", "Nombre", "Ingreso ▲", "Lleva", "Le falta", "Finalización", "Próxima salida", "Falta para salir", "Vuelve en", "Tipo"].map(t => h("th", null, t)))),
         h("tbody", null, vis.map(({ i, c }) => h("tr", { onclick: () => ficha(i) },
           h("td", null, avatar(i)), h("td", null, h("b", null, i.nombre)), h("td", { class: "num" }, fd(c.ing)), h("td", null, c.lleva), h("td", null, c.falta),
-          h("td", { class: "num" }, h("span", { class: c.finPronto ? "amarillo" : "" }, fd(c.fin))),
+          h("td", { class: "num" }, h("span", { class: c.finPronto || c.terminado ? "amarillo" : "" }, fd(c.fin) + (c.terminado ? " · terminó" : ""))),
           h("td", { class: "num" }, c.sal ? h("span", { class: c.salPronto ? "amarillo" : "" }, fd(c.sal)) : "—"),
           h("td", null, h("span", { class: c.salPronto ? "amarillo" : "" }, c.salTxt)),
           h("td", null, c.vuelveEn == null ? "" : c.vuelveEn === 0 ? "Hoy" : c.vuelveEn + (c.vuelveEn === 1 ? " día" : " días")),
@@ -50,7 +50,7 @@ export function vistaInternos(cont, { sub }) {
         h("div", { class: "der" },
           c.afuera ? h("div", null, "🚪 vuelve " + (c.vuelveEn === 0 ? "hoy" : "en " + c.vuelveEn + " d")) :
             c.sal ? h("div", null, h("span", { class: c.salPronto ? "amarillo" : "" }, "Sale " + fd(c.sal).slice(0, 5))) : null,
-          h("div", { class: "mut" }, h("span", { class: c.finPronto ? "amarillo" : "" }, "Fin " + fd(c.fin))))))));
+          h("div", { class: "mut" }, h("span", { class: c.finPronto || c.terminado ? "amarillo" : "" }, (c.terminado ? "Terminó el " : "Fin ") + fd(c.fin))))))));
     }
   }
 }
@@ -75,7 +75,7 @@ export function ficha(it, pest = "datos") {
       h("dt", null, "Ingreso"), h("dd", null, fd(c.ing)),
       h("dt", null, "Lleva"), h("dd", null, c.lleva),
       h("dt", null, "Le falta"), h("dd", null, c.falta),
-      h("dt", null, "Finaliza"), h("dd", null, h("span", { class: c.finPronto ? "amarillo" : "" }, fd(c.fin))),
+      h("dt", null, "Finaliza"), h("dd", null, h("span", { class: c.finPronto || c.terminado ? "amarillo" : "" }, fd(c.fin) + (c.terminado ? " · terminó" : ""))),
       h("dt", null, "Próxima salida"), h("dd", null, c.sal ? fd(c.sal) + " (" + c.salTxt + ")" : c.salTxt),
       it.estado === "egresado" ? [h("dt", null, "Egreso"), h("dd", null, fd(parse(it.egreso.fecha)) + " · " + it.egreso.motivo + (it.egreso.nota ? " · " + it.egreso.nota : ""))] : null),
     admin && it.estado === "activo" ? h("div", { class: "row wrap", style: { marginTop: "16px" } },
@@ -155,6 +155,9 @@ export function egreso(it) {
     it.estado = "egresado"; it.egreso = { fecha, motivo, nota };
     if (motivo === "Terminó tratamiento" && f.elements.destallo?.checked) it.destallo = { desde: fecha, nota: "", hasta: "", motivo: "" };
     store.borrar("cuartos", it.id); // libera la cama, como la app actual
+    // los turnos médicos que tenía pendientes se cancelan (ya no está en la casa)
+    store.lista("turnos").filter(t => t.internoId === it.id && t.estado === "pendiente").forEach(t =>
+      store.guardar("turnos", Object.assign(t, { estado: "cancelado", resultado: "Egresó el " + fd(parse(fecha)) }), { accion: "Turno cancelado (egresó)", detalle: t.nombre + " · " + fd(parse(t.fecha)), internoId: it.id }));
     store.guardar("internos", it, { accion: "Egreso", detalle: it.nombre + ": " + motivo + (nota ? " · " + nota : "") });
     toast("Egreso anotado. Queda en Egresados con todo su historial."); p.cerrar(); } },
     campo("Fecha de egreso", h("input", { type: "date", name: "fecha", value: iso(hoy0()) })),
