@@ -31,6 +31,10 @@ export function vistaMas(cont, { sub, ir }) {
       h("button", { class: "int", onclick: () => id === "ficha" ? abrirFicha() : ir("mas", id) }, h("div", { class: "av", style: { background: "var(--card2)", color: "var(--ink)" } }, ic),
         h("div", null, h("div", { class: "nom" }, n), h("div", { class: "det" }, d)), h("span", { class: "der mut" }, "›")))),
     h("div", { class: "card", style: { marginTop: "16px" } },
+      h("button", { class: "btn", style: { marginBottom: "10px" }, onclick: async () => {
+        const url = "https://alas-v2-bb7f0.web.app/", txt = "App de Alas de Libertad (nueva). Abrila en Chrome e instalala: " + url;
+        try { if (navigator.share) { await navigator.share({ title: "Alas Nueva", text: txt, url }); return; } } catch (e) { if (e.name === "AbortError") return; }
+        try { await navigator.clipboard.writeText(txt); toast("Link copiado: pegalo en WhatsApp"); } catch (e) { toast(url); } } }, "📤 Compartir la app con el equipo"),
       h("p", { class: "small mut", style: { marginTop: 0 } }, (store.enModo() === "prueba" ? "Modo prueba · los datos son inventados" : "Conectada a la base nueva (Alas v2)") + " · versión " + VERSION() + " · " + store.usuario().nombre),
       h("div", { class: "row wrap" },
         store.enModo() === "prueba" ? h("button", { class: "btn", onclick: async () => { if (await confirmar("Volver a empezar", "Se borran los cambios de prueba y vuelven los datos inventados del principio.", { si: "Volver a empezar" })) { store.reiniciarPrueba(); toast("Datos de prueba reiniciados"); } } }, "↺ Reiniciar datos de prueba") : null,

@@ -1,5 +1,6 @@
 import { h, toast, hoja, avatar, campo, nombreCorto, TOMAS, fechaLarga, buscador } from "../ui.js";
 import * as store from "../data/store.js";
+import { hacerPDF, encabezado, ajustar, cortar } from "../pdf.js";
 import { calcular, hoy0, iso, parse, tomaPorHora, porIngreso, addD, fd } from "../logic/fechas.js";
 
 let toma = tomaPorHora(), tomaAMano = false, verHechos = true;
@@ -20,7 +21,7 @@ export function vistaMedicacion(cont) {
   cont.append(
     h("div", { class: "row wrap" }, h("h1", null, "Medicación"), h("span", { class: "mut" }, fechaLarga(hoy)), h("span", { class: "spacer" }),
       h("button", { class: "btn", onclick: historial30 }, "Entregas (30 días)"),
-      h("button", { class: "btn", onclick: () => listaDelDia(hoy) }, "🖨 Lista del día")),
+      h("button", { class: "btn", onclick: () => listaDelDia(hoy) }, "📄 Lista del día (PDF)")),
     h("div", { class: "chips" }, TOMAS.map(([k, n]) => {
       const c = cuenta(k, hoy);
       return h("button", { class: "chip" + (toma === k ? " on" : ""), onclick: () => { toma = k; tomaAMano = true; cont.replaceChildren(); vistaMedicacion(cont); } }, n + " " + c.hechas + "/" + c.tot);
@@ -64,10 +65,19 @@ function historial30() {
       h("span", null, e.toma + " · " + e.nombre), h("span", { class: "spacer" }), h("span", { class: e.estado === "dada" ? "ok" : "bad" }, e.estado === "dada" ? "Dada" : "No: " + (e.motivo || "sin motivo")))))));
 }
 
-function listaDelDia(fecha) {
-  const w = window.open("", "_blank"); if (!w) { toast("El navegador bloqueó la ventana"); return; }
-  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  const bloques = TOMAS.map(([k, n]) => { const q = quienesToman(k, fecha); return q.length ? `<h2>${n}</h2><table>${q.map(i => `<tr><td style="width:38%">${esc(i.nombre)}</td><td>${esc(i.meds[k]).replace(/\n/g, "<br>")}</td><td style="width:60px"></td></tr>`).join("")}</table>` : ""; }).join("");
-  w.document.write(`<!doctype html><meta charset="utf-8"><title>Medicación</title><style>body{font:13px Arial;margin:24px}h1{font:700 20px Georgia}h2{font:700 16px Georgia;margin:18px 0 6px}table{width:100%;border-collapse:collapse}td{border:1px solid #333;padding:5px 8px}</style><h1>Lista de medicación · ${fechaLarga(fecha)}</h1>${bloques}<script>print()<\/script>`);
-  w.document.close();
+/* Lista de medicación del día en PDF de una hoja (para imprimir o mandar por WhatsApp) */
+async function listaDelDia(fecha) {
+  const filas = []; TOMAS.forEach(([k, n]) => { const q = quienesToman(k, fecha); if (q.length) { filas.push({ t: n }); q.forEach(i => filas.push({ n: i.nombre, m: i.meds[k] })); } });
+  await hacerPDF("Medicación " + iso(fecha) + ".pdf", async doc => {
+    const W = 210, H = 297, M = 12, y0 = await encabezado(doc, "MEDICACIÓN DEL DÍA", fechaLarga(fecha));
+    const { fila, letra } = ajustar(filas.length, H - M - y0 - 4, { max: 7 });
+    let y = y0 + 2;
+    filas.forEach(r => {
+      if (r.t) { doc.setFillColor(242, 140, 30); doc.rect(M, y, W - 2 * M, fila, "F"); doc.setTextColor(255); doc.setFont("helvetica", "bold"); doc.setFontSize(letra); doc.text(r.t.toUpperCase(), M + 2, y + fila * 0.7); doc.setTextColor(20); }
+      else { doc.setFont("helvetica", "bold"); doc.setFontSize(letra); doc.text(cortar(doc, r.n, 62), M + 2, y + fila * 0.7);
+        doc.setFont("helvetica", "normal"); doc.text(cortar(doc, String(r.m || "").replace(/\n/g, " · "), W - 2 * M - 70), M + 68, y + fila * 0.7);
+        doc.setDrawColor(200); doc.setLineWidth(0.1); doc.line(M, y + fila, W - M, y + fila); doc.rect(W - M - 6, y + fila * 0.2, 4, fila * 0.6); }
+      y += fila;
+    });
+  });
 }

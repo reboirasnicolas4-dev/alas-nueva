@@ -89,7 +89,7 @@ export function ficha(it, pest = "datos") {
   const tabs = [["datos", "Datos"], ["meds", "Medicación"], ["salidas", "Salidas"], ["historial", "Historial"]];
   const pintar = k => {
     pest = k; cuerpo.replaceChildren(
-      h("div", { class: "row", style: { marginBottom: "10px" } }, avatar(it), h("div", null,
+      h("div", { class: "row", style: { marginBottom: "10px" } }, admin ? h("button", { title: "Cambiar foto", style: { border: 0, background: "none", padding: 0, position: "relative" }, onclick: () => cambiarFoto(it, p) }, avatar(it), h("span", { style: { position: "absolute", right: "-4px", bottom: "-4px", fontSize: "14px" } }, "📷")) : avatar(it), h("div", null,
         h("div", null, h("span", { class: "tag " + (it.tipo === "MIDES" ? "mides" : "priv") }, it.tipo), " ", it.estado === "egresado" ? h("span", { class: "tag" }, "Egresado") : null),
         h("div", { class: "small mut" }, "C.I. " + (it.cedula || "—")))),
       h("div", { class: "pestanas" }, tabs.map(([t, n]) => h("button", { class: pest === t ? "on" : "", onclick: () => pintar(t) }, n))),
@@ -131,12 +131,26 @@ export function ficha(it, pest = "datos") {
       ? h("div", { class: "banner", style: { marginBottom: "10px" } }, h("b", null, "En la ficha de ingreso dice: "), dFicha.medicacion) : null;
     if (!admin || it.estado !== "activo") return h("div", null, deIngreso, h("dl", { class: "datos" }, TOMAS.map(([k, n]) => [h("dt", null, n), h("dd", { class: "dosis" }, it.meds?.[k] || "—")])));
     const f = h("form", { onsubmit: e => { e.preventDefault();
-      const antes = JSON.stringify(it.meds || {}); it.meds = {}; TOMAS.forEach(([k]) => it.meds[k] = f.elements[k].value.trim());
-      if (antes !== JSON.stringify(it.meds)) store.guardar("internos", it, { accion: "Cambió medicación", detalle: it.nombre });
+      const viejo = Object.assign({}, it.meds || {}), antes = JSON.stringify(viejo); it.meds = {}; TOMAS.forEach(([k]) => it.meds[k] = f.elements[k].value.trim());
+      const cambios = TOMAS.filter(([k]) => (viejo[k] || "") !== (it.meds[k] || "")).map(([k, n]) => n + ": " + (viejo[k] || "—") + " → " + (it.meds[k] || "—"));
+      if (antes !== JSON.stringify(it.meds)) store.guardar("internos", it, { accion: "Cambió medicación", detalle: it.nombre + " · " + cambios.join(" · "), internoId: it.id });
       toast("Medicación guardada"); } },
       TOMAS.map(([k, n]) => campo(n, h("textarea", { name: k, rows: 2, style: { minHeight: "56px" } }, it.meds?.[k] || ""))),
       h("button", { class: "btn pri" }, "Guardar medicación"));
-    return h("div", null, deIngreso, f);
+    return h("div", null, deIngreso, f, entregas());
+  };
+  /* Entregas de los últimos 14 días (lo que se marcó en Medicación) */
+  const entregas = () => {
+    const hoy = hoy0(), dias = Array.from({ length: 14 }, (_, k) => iso(addD(hoy, -k)));
+    const es = store.lista("entregas").filter(e => e.internoId === it.id && dias.includes(e.fecha));
+    const toma = TOMAS.filter(([k]) => it.meds?.[k]);
+    if (!toma.length) return null;
+    const celda = (d, k) => { const e = es.find(x => x.fecha === d && String(x.toma).toLowerCase() === k); return e ? (e.estado === "no" ? "✖" : "✔") : "·"; };
+    return h("div", { style: { marginTop: "14px" } }, h("h3", null, "Entregas de los últimos 14 días"),
+      h("div", { style: { overflowX: "auto" } }, h("table", { class: "tabla small" },
+        h("tr", null, h("th", null, ""), dias.slice().reverse().map(d => h("th", null, d.slice(8, 10)))),
+        toma.map(([k, n]) => h("tr", null, h("td", null, n), dias.slice().reverse().map(d => h("td", { style: { textAlign: "center" } }, celda(d, k))))))),
+      h("p", { class: "small mut" }, "✔ dada · ✖ no la tomó · · sin marcar"));
   };
   const salidas = () => {
     const hoy = hoy0(), r = store.ajustes();
@@ -212,6 +226,23 @@ export function formInterno(it) {
   const p = hoja("Cambiar datos", f);
 }
 
+/* ---------- Foto (sacar con la cámara o elegir de la galería); se achica para que no pese ---------- */
+function cambiarFoto(it, ficha) {
+  const leer = archivo => new Promise((ok, mal) => { const img = new Image(); img.onload = () => {
+      const lado = 240, c = document.createElement("canvas"), r = Math.max(lado / img.width, lado / img.height);
+      c.width = c.height = lado; const x = c.getContext("2d"); x.drawImage(img, (lado - img.width * r) / 2, (lado - img.height * r) / 2, img.width * r, img.height * r);
+      ok(c.toDataURL("image/jpeg", 0.8)); }; img.onerror = mal; img.src = URL.createObjectURL(archivo); });
+  const elegir = captura => { const inp = h("input", { type: "file", accept: "image/*" }); if (captura) inp.setAttribute("capture", "user");
+    inp.onchange = async () => { const a = inp.files[0]; if (!a) return;
+      try { it.foto = await leer(a); store.guardar("internos", it, { accion: "Cambió la foto", detalle: it.nombre, internoId: it.id }); toast("Foto guardada"); p.cerrar(); ficha.cerrar(); }
+      catch (e) { toast("No se pudo leer la foto"); } };
+    inp.click(); };
+  const p = hoja("Foto de " + nombreCorto(it.nombre), h("div", null,
+    h("button", { class: "btn pri", style: { width: "100%" }, onclick: () => elegir(true) }, "📷 Sacar foto"),
+    h("button", { class: "btn", style: { width: "100%", marginTop: "8px" }, onclick: () => elegir(false) }, "🖼️ Elegir de la galería"),
+    it.foto ? h("button", { class: "btn chico", style: { width: "100%", marginTop: "8px" }, onclick: () => { it.foto = ""; store.guardar("internos", it, { accion: "Quitó la foto", detalle: it.nombre, internoId: it.id }); p.cerrar(); ficha.cerrar(); } }, "Quitar foto") : null));
+}
+
 function salidaAMano(it) {
   const c = calc(it), base = c.sal || hoy0();
   const f = h("form", { onsubmit: e => { e.preventDefault();
@@ -222,7 +253,11 @@ function salidaAMano(it) {
     campo("Sale el", h("input", { type: "date", name: "salio", value: it.salio || iso(base) })),
     campo("Vuelve el", h("input", { type: "date", name: "vuelve", value: it.vuelve || iso(addD(base, 3)) })),
     campo("Hora que lo vienen a buscar (opcional)", h("input", { type: "time", name: "hora", value: it.horaSal || "" })),
-    h("button", { class: "btn pri", style: { width: "100%" } }, "Guardar salida"));
+    h("button", { class: "btn pri", style: { width: "100%" } }, "Guardar salida"),
+    it.salio ? h("button", { type: "button", class: "btn", style: { width: "100%", marginTop: "8px" }, onclick: () => {
+      delete it.salio; delete it.vuelve; delete it.salioConf;
+      store.guardar("internos", it, { accion: "Salida a mano quitada", detalle: it.nombre + " (vuelve a calcularse sola)", internoId: it.id });
+      toast("Las salidas se calculan solas de nuevo"); p.cerrar(); } }, "↺ Volver a automático (quitar la salida a mano)") : null);
   const p = hoja("Salida de " + nombreCorto(it.nombre), f);
 }
 

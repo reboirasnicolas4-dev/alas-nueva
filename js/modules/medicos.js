@@ -1,6 +1,6 @@
 import { h, hoja, toast, confirmar, avatar, campo, nombreCorto, DIAS, MESES } from "../ui.js";
 import * as store from "../data/store.js";
-import { hoy0, iso, parse, days, fd, addD, porIngreso } from "../logic/fechas.js";
+import { hoy0, iso, parse, days, fd, addD, addM, porIngreso } from "../logic/fechas.js";
 import { activos, calc } from "./internos.js";
 
 // Igual que la app de Médicos actual: viáticos, estados y lo que hay que llevar
@@ -136,8 +136,21 @@ export function formTurno(t, base) {
       monto: el.monto.value.replace(/\D/g, ""), familia: el.familia.value.trim(), telefono: el.tel.value.trim(), notas: el.notas.value.trim(),
       viatico: el.noprecisa.checked ? "no" : (t.viatico === "no" ? "sin" : t.viatico) });
     if (nuevo) t.anotadoPor = store.usuario().nombre;
-    store.guardar("turnos", t, { accion: nuevo ? "Anotó turno médico" : "Cambió turno médico", detalle: t.nombre + " " + fd(parse(t.fecha)) + (t.especialidad ? " · " + t.especialidad : ""), internoId: t.internoId });
-    toast("Turno guardado"); p.cerrar(); } },
+    const rep = nuevo && el.rep ? el.rep.value : "";
+    if (rep) t.repite = rep;
+    store.guardar("turnos", t, { accion: nuevo ? "Anotó turno médico" : "Cambió turno médico", detalle: t.nombre + " " + fd(parse(t.fecha)) + (t.especialidad ? " · " + t.especialidad : "") + (rep ? " · se repite " + rep : ""), internoId: t.internoId });
+    // Controles que se repiten (como en la app de Médicos): anota los próximos, sin duplicar y sin pasarse del fin del tratamiento
+    let extra = 0;
+    if (rep) {
+      const fin = calc(i).fin, paso = { "cada semana": [7, 8], "cada 15 días": [14, 6], "cada mes": [0, 3] }[rep];
+      for (let k = 1; k <= paso[1]; k++) {
+        const d = paso[0] ? addD(parse(t.fecha), paso[0] * k) : addM(parse(t.fecha), k), di = iso(d);
+        if (d >= fin || store.lista("turnos").some(x => x.internoId === i.id && x.fecha === di && x.estado === "pendiente")) continue;
+        const c = Object.assign({}, t, { fecha: di, viatico: t.viatico === "no" ? "no" : "sin", lleva: [], estado: "pendiente", resultado: "" }); delete c.id;
+        store.guardar("turnos", c); extra++;
+      }
+    }
+    toast(extra ? "Turno guardado · se repite " + rep + " (" + (extra + 1) + " turnos)" : "Turno guardado"); p.cerrar(); } },
     campo("Interno", h("select", { name: "interno", required: true }, h("option", { value: "" }, "Elegí…"), ints.map(i => h("option", { value: i.id, selected: t.internoId === i.id }, i.nombre)))),
     h("div", { class: "row" }, campo("Fecha", h("input", { type: "date", name: "fecha", value: t.fecha, required: true })), campo("Hora", h("input", { type: "time", name: "hora", value: t.hora }))),
     campo("Dónde (ciudad / policlínica)", h("input", { type: "text", name: "lugar", value: t.lugar })),
@@ -147,6 +160,7 @@ export function formTurno(t, base) {
     campo("Familiar con quien se habló", h("input", { type: "text", name: "familia", value: t.familia })),
     campo("Teléfono de la familia (solo para registro)", h("input", { type: "tel", name: "tel", value: t.telefono })),
     campo("Notas (opcional)", h("textarea", { name: "notas", rows: 2 }, t.notas)),
+    nuevo ? campo("¿Se repite?", h("select", { name: "rep" }, ["", "cada semana", "cada 15 días", "cada mes"].map(r => h("option", { value: r }, r || "No, es una sola vez")))) : null,
     h("button", { class: "btn pri", style: { width: "100%" } }, "Guardar"));
   const p = hoja(nuevo ? "Anotar turno" : "Cambiar turno", f);
 }

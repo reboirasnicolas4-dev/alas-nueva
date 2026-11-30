@@ -1,5 +1,6 @@
 import { h, hoja, toast, confirmar, campo, DIAS, MESES } from "../ui.js";
 import * as store from "../data/store.js";
+import { hacerPDF, encabezado, ajustar, cortar } from "../pdf.js";
 import { hoy0, iso, parse, addD, fd } from "../logic/fechas.js";
 
 // Igual que la Despensa actual: comidas, envíos a otras casas, segunda medida (tazas), bolsas, aviso al 20 %
@@ -189,5 +190,16 @@ function listaPedido() {
   const ps = prods().filter(p => quedaPoco(p) || p.habitual);
   const txt = "📝 DESPENSA · lista para el pedido " + fd(hoy0()) + "\n\n" + CATS.map(c => { const l = ps.filter(p => p.categoria === c); return l.length ? c.toUpperCase() + "\n" + l.map(p => "• " + p.nombre + ": hay " + fn(p.stock) + " " + p.unidad + (p.habitual ? " (suele llegar " + fn(p.habitual) + ")" : "") + (quedaPoco(p) ? " ⚠ queda poco" : "")).join("\n") : ""; }).filter(Boolean).join("\n\n");
   const ta = h("textarea", { rows: 14, readonly: true }, txt);
-  hoja("Lista para pedir", h("div", null, ta, h("button", { class: "btn pri", style: { width: "100%", marginTop: "8px" }, onclick: async () => { try { await navigator.clipboard.writeText(txt); toast("Copiado"); } catch (e) { ta.select(); toast("Mantené apretado el texto para copiarlo"); } } }, "📋 Copiar lista")));
+  const pdf = () => hacerPDF("Pedido despensa " + iso(hoy0()) + ".pdf", async doc => {
+    const W = 210, H = 297, M = 12, y0 = await encabezado(doc, "DESPENSA · LISTA PARA EL PEDIDO", fd(hoy0()));
+    const filas = []; CATS.forEach(c => { const l = ps.filter(p => p.categoria === c); if (l.length) { filas.push({ c }); l.forEach(p => filas.push({ p })); } });
+    const { fila, letra } = ajustar(filas.length, H - M - y0 - 4, { max: 7 }); let y = y0 + 2;
+    filas.forEach(r => { doc.setFontSize(letra);
+      if (r.c) { doc.setFillColor(242, 140, 30); doc.rect(M, y, W - 2 * M, fila, "F"); doc.setTextColor(255); doc.setFont("helvetica", "bold"); doc.text(r.c.toUpperCase(), M + 2, y + fila * 0.7); doc.setTextColor(20); }
+      else { const p = r.p; doc.setFont("helvetica", "bold"); doc.text(cortar(doc, p.nombre, 80), M + 8, y + fila * 0.7); doc.setFont("helvetica", "normal");
+        doc.text("hay " + fn(p.stock) + " " + p.unidad + (p.habitual ? " · suele llevar " + fn(p.habitual) : ""), M + 92, y + fila * 0.7);
+        doc.setDrawColor(150); doc.rect(M + 2, y + fila * 0.2, 4, fila * 0.6); doc.setDrawColor(210); doc.line(M, y + fila, W - M, y + fila); }
+      y += fila; });
+  });
+  hoja("Lista para pedir", h("div", null, ta, h("button", { class: "btn", style: { width: "100%", marginTop: "8px" }, onclick: pdf }, "📄 PDF con el logo (imprimir o mandar)"), h("button", { class: "btn pri", style: { width: "100%", marginTop: "8px" }, onclick: async () => { try { await navigator.clipboard.writeText(txt); toast("Copiado"); } catch (e) { ta.select(); toast("Mantené apretado el texto para copiarlo"); } } }, "📋 Copiar lista")));
 }

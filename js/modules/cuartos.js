@@ -76,6 +76,7 @@ function menu(i) {
         if (ahora !== k && ocupadas >= C.camas[k] && !await confirmar("Cuarto " + k + " lleno", "El cuarto " + k + " ya tiene " + ocupadas + " de " + C.camas[k] + " camas ocupadas. ¿Lo ponés igual?", { si: "Sí, ponerlo" })) return;
         guardarLugar(i, { cuarto: k, sector: "", fuera: false }, "al cuarto " + k); p.cerrar(); } }, "Cuarto " + k)),
       h("button", { class: "chip" + (ahora === "" ? " on" : ""), onclick: () => { guardarLugar(i, { cuarto: "", sector: "", fuera: false }, "sin cama"); p.cerrar(); } }, "Sin cama")),
+    ahora && ahora !== "fuera" ? h("button", { class: "btn chico", style: { marginTop: "8px" }, onclick: () => { p.cerrar(); intercambiar(i); } }, "🔁 Intercambiar el lugar con otro") : null,
     h("h3", { style: { marginTop: "12px" } }, "Sector (va a Tropilla)"),
     h("div", { class: "chips" }, ["", ...C.sectores].map(s => h("button", { class: "chip" + ((c.sector || "") === s ? " on" : ""), onclick: () => { if (s) ponerSector(i, s); else if (c.sector) sacarSector(i); p.cerrar(); } }, s || "Sin sector"))),
     h("label", { class: "row", style: { margin: "12px 0" } }, h("input", { type: "checkbox", checked: !!c.fuera, onchange: e => { guardarLugar(i, { fuera: e.target.checked }, e.target.checked ? "no entra en cuartos (otra chacra)" : "vuelve a los cuartos"); p.cerrar(); } }), "No entra en cuartos (duerme en la otra chacra)"),
@@ -83,6 +84,19 @@ function menu(i) {
     nj.length ? h("ul", { class: "lim" }, nj.map(n => { const o = store.buscar("internos", n.a === i.id ? n.b : n.a); return h("li", null, o ? o.nombre : "?", h("span", { class: "spacer" }), h("button", { class: "btn chico", onclick: () => { store.borrar("nojuntar", n.id, { accion: "Cuartos", detalle: "Ya se pueden juntar: " + i.nombre + " y " + (o ? o.nombre : "?") }); p.cerrar(); } }, "Quitar")); })) : null,
     h("select", { onchange: e => { if (!e.target.value) return; const o = otros.find(x => x.id === e.target.value); store.guardar("nojuntar", { a: i.id, b: o.id }, { accion: "Cuartos", detalle: "No juntar: " + i.nombre + " y " + o.nombre }); p.cerrar(); toast("Anotado: no se juntan"); } },
       h("option", { value: "" }, "Elegí a alguien…"), otros.map(o => h("option", { value: o.id }, o.nombre)))));
+}
+
+/* Intercambiar: los dos se pasan el lugar (cuarto y sector), como en la app de Cuartos */
+function intercambiar(i) {
+  const A = asignaciones(), mio = A[i.id] || {}, otros = activos().filter(x => x.id !== i.id && lugarDe(A[x.id]) && lugarDe(A[x.id]) !== "fuera" && lugarDe(A[x.id]) !== lugarDe(mio));
+  const caja = h("div"), b = { q: "" };
+  caja.append(buscador(caja, b), h("div", { class: "lista" }, otros.map(o => h("button", { class: "int", "data-nom": o.nombre, onclick: () => {
+    const suyo = A[o.id] || {};
+    guardarLugar(i, { cuarto: suyo.cuarto || "", sector: suyo.sector || "", fuera: false }, "intercambio con " + o.nombre);
+    guardarLugar(o, { cuarto: mio.cuarto || "", sector: mio.sector || "", fuera: false }, "intercambio con " + i.nombre);
+    p.cerrar(); toast("Intercambiados: " + nombreCorto(i.nombre) + " ↔ " + nombreCorto(o.nombre)); } },
+    avatar(o), h("div", null, h("div", { class: "nom" }, o.nombre), h("div", { class: "det" }, nombreLugar(lugarDe(A[o.id])) + ((A[o.id] || {}).sector ? " · " + A[o.id].sector : "")))))));
+  const p = hoja("¿Con quién intercambia " + nombreCorto(i.nombre) + "?", otros.length ? caja : h("p", { class: "mut" }, "No hay nadie en otro cuarto."));
 }
 
 function planRotacion(cont) {
