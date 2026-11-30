@@ -10,7 +10,7 @@ import { vistaDespensa } from "./modules/despensa.js";
 import { vistaBitacora } from "./modules/bitacora.js";
 import { proteger } from "./bloqueo.js";
 
-export const VERSION = "0.8.5";
+export const VERSION = "0.8.6";
 
 // Módulos de la app. Los que tienen "pronto" se construyen en las próximas etapas.
 const MODULOS = [

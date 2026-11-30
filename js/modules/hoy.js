@@ -10,6 +10,11 @@ import { fichaDe } from "./internos.js";
 import { lugarDe } from "../logic/cuartos.js";
 import { iso, parse } from "../logic/fechas.js";
 
+/* Motivos de «No la tomó» que NO son que se negó o se olvidó */
+const AUSENTE = /chacra|no est[aá]|otro lado|otro lugar|durmi|salida|m[eé]dico|comunidad|ni est/i;
+const NO_CORRESPONDE = /opcional|bajando|baj[oó]|no toma|o toma m|no la (necesita|preciso)|contenci|hasta que vea|al me[sz]|ansiedad|siesta|complejo/i;
+const SIN_STOCK = /termin|no le qued|no le quef|no tien/i;
+const rechazo = m => !AUSENTE.test(m || "") && !NO_CORRESPONDE.test(m || "") && !SIN_STOCK.test(m || "");
 export function vistaHoy(cont, { ir }) {
   const hoy = hoy0(), u = store.usuario();
   const lis = activos().map(i => ({ i, c: calc(i) }));
@@ -39,9 +44,10 @@ export function vistaHoy(cont, { ir }) {
     .forEach(n => alertas.push({ ic: "⚠", i: porId(n.internoId), txt: n.texto.slice(0, 90), ir: () => ir("bitacora") }));
   const ents = store.lista("entregas").filter(e => ids.has(e.internoId) && e.fecha >= iso(addD(hoy, -7)));
   const ultima = {}; ents.slice().sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)).forEach(e => { ultima[e.internoId + "|" + e.toma] = e; });
-  Object.values(ultima).filter(e => e.estado === "no" && /termin/i.test(e.motivo || "")).forEach(e => alertas.push({ ic: "💊", i: porId(e.internoId), txt: "Se le terminó la medicación (" + e.toma + "): hay que reponerla", ir: () => ir("medicacion") }));
-  const noTomo = {}; ents.filter(e => e.estado === "no" && e.fecha >= iso(addD(hoy, -3)) && !/termin/i.test(e.motivo || "")).forEach(e => { noTomo[e.internoId] = (noTomo[e.internoId] || 0) + 1; });
-  Object.entries(noTomo).filter(([, n]) => n >= 2).forEach(([id, n]) => alertas.push({ ic: "💊", i: porId(id), txt: "No tomó la medicación " + n + " veces en 3 días", ir: () => ficha(porId(id), "historial") }));
+  Object.values(ultima).filter(e => e.estado === "no" && SIN_STOCK.test(e.motivo || "")).forEach(e => alertas.push({ ic: "💊", i: porId(e.internoId), txt: "Se le terminó la medicación (" + e.toma + "): hay que reponerla", ir: () => ir("medicacion") }));
+  // Solo cuenta cuando de verdad no la tomó (no cuando no estaba en la chacra, era opcional, la está bajando, etc.)
+  const noTomo = {}; ents.filter(e => e.estado === "no" && e.fecha >= iso(addD(hoy, -3)) && rechazo(e.motivo)).forEach(e => { noTomo[e.internoId] = (noTomo[e.internoId] || 0) + 1; });
+  Object.entries(noTomo).filter(([, n]) => n >= 2).forEach(([id, n]) => alertas.push({ ic: "💊", i: porId(id), txt: "No tomó la medicación " + n + " veces en 3 días (estando en la casa)", ir: () => ficha(porId(id), "historial") }));
   if (admin) {
     lis.filter(({ i }) => !lugarDe(store.buscar("cuartos", i.id))).forEach(({ i }) => alertas.push({ ic: "🛏", i, txt: "No tiene cama asignada", ir: () => ir("cuartos") }));
     if (store.enModo() === "nube") lis.filter(({ i }) => !fichaDe(i)).forEach(({ i }) => alertas.push({ ic: "📋", i, txt: "No tiene ficha de ingreso guardada", ir: () => ficha(i) }));
