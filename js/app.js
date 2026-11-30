@@ -10,7 +10,7 @@ import { vistaDespensa } from "./modules/despensa.js";
 import { vistaBitacora } from "./modules/bitacora.js";
 import { proteger } from "./bloqueo.js";
 
-export const VERSION = "0.8.3";
+export const VERSION = "0.8.4";
 
 // Módulos de la app. Los que tienen "pronto" se construyen en las próximas etapas.
 const MODULOS = [
@@ -107,6 +107,7 @@ function pantallaNube(vista = "entrar", msg = "") {
     h("p", { class: "mut" }, "Comunidad Terapéutica en Adicciones"),
     h("p", { style: "display:inline-block;margin:6px auto 0;padding:3px 12px;border-radius:99px;background:#2ea043;color:#fff;font-weight:700;font-size:13px" }, "APP NUEVA · en prueba"),
     h("div", { class: "card" }, caja),
+    botonInstalar(),
     h("button", { class: "btn chico", style: { marginTop: "14px" }, onclick: () => { try { sessionStorage.setItem("alas-v2-modo", "prueba"); } catch (e) {} location.reload(); } }, "Probar con datos inventados")));
 }
 
@@ -114,6 +115,22 @@ function entrar(u) {
   store.setUsuario(u);
   try { sessionStorage.setItem("alas-v2-u", u.id); } catch (e) {}
   armar();
+}
+/* ---------- Botón «Instalar» (se instala con un toque cuando Chrome lo permite) ---------- */
+let pedidoInstalar = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); pedidoInstalar = e; document.querySelectorAll(".btn-instalar").forEach(b => b.hidden = false); });
+window.addEventListener("appinstalled", () => { pedidoInstalar = null; document.querySelectorAll(".btn-instalar").forEach(b => b.hidden = true); toast("✓ App instalada"); });
+const instalada = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+export function botonInstalar() {
+  if (instalada()) return null;
+  const enNavegadorDeOtraApp = /; wv\)|FBAN|FBAV|Instagram|WhatsApp|Claude/i.test(navigator.userAgent);
+  return h("div", { style: { marginTop: "14px", textAlign: "center" } },
+    h("button", { class: "btn pri btn-instalar", hidden: !pedidoInstalar, onclick: async () => {
+      if (!pedidoInstalar) return; pedidoInstalar.prompt(); const r = await pedidoInstalar.userChoice; pedidoInstalar = null;
+      if (r.outcome === "accepted") toast("Instalando…"); } }, "📲 Instalar la app"),
+    h("p", { class: "small mut", style: { marginTop: "6px" } }, enNavegadorDeOtraApp
+      ? "Para instalarla, abrí este link en la app Chrome (no desde WhatsApp ni desde otra app)."
+      : "Si no aparece el botón: menú ⋮ de Chrome → «Instalar app»."));
 }
 window.__alas = { get VERSION() { return VERSION; }, salir: (...a) => salir(...a) };
 export function salir() {
