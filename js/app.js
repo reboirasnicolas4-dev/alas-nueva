@@ -10,7 +10,7 @@ import { vistaDespensa } from "./modules/despensa.js";
 import { vistaBitacora } from "./modules/bitacora.js";
 import { proteger } from "./bloqueo.js";
 
-export const VERSION = "0.8.6";
+export const VERSION = "0.8.7";
 
 // Módulos de la app. Los que tienen "pronto" se construyen en las próximas etapas.
 const MODULOS = [
@@ -120,8 +120,17 @@ function entrar(u) {
 let pedidoInstalar = null;
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); pedidoInstalar = e; document.querySelectorAll(".btn-instalar").forEach(b => b.hidden = false); mostrarBarraInstalar(); });
 /* Barra fija abajo, en cualquier pantalla, para instalar con un toque */
+const SAMSUNG = "intent://reboirasnicolas4-dev.github.io/alas-nueva/#Intent;scheme=https;package=com.sec.android.app.sbrowser;end";
 function mostrarBarraInstalar() {
-  if (!pedidoInstalar || document.getElementById("barra-instalar")) return;
+  if (document.getElementById("barra-instalar") || matchMedia("(display-mode: standalone)").matches) return;
+  if (!pedidoInstalar) {   // Chrome no deja instalar: ofrece abrirla en Samsung Internet (Android)
+    if (!/Android/i.test(navigator.userAgent) || /SamsungBrowser/i.test(navigator.userAgent)) return;
+    const b = h("div", { id: "barra-instalar", style: { position: "fixed", left: "10px", right: "10px", bottom: "78px", zIndex: 9999, background: "#2ea043", color: "#fff", borderRadius: "14px", padding: "10px 12px", display: "flex", alignItems: "center", gap: "10px", boxShadow: "0 6px 20px rgba(0,0,0,.35)" } },
+      h("b", { style: { flex: 1 } }, "📲 Para instalarla, abrila en Samsung Internet"),
+      h("a", { class: "btn", href: SAMSUNG, style: { background: "#fff", color: "#1a5e2a", fontWeight: 700 } }, "Abrir"),
+      h("button", { class: "btn chico", style: { background: "transparent", color: "#fff", border: 0 }, onclick: () => b.remove() }, "✕"));
+    document.body.append(b); return;
+  }
   const b = h("div", { id: "barra-instalar", style: { position: "fixed", left: "10px", right: "10px", bottom: "78px", zIndex: 9999, background: "#2ea043", color: "#fff", borderRadius: "14px", padding: "10px 12px", display: "flex", alignItems: "center", gap: "10px", boxShadow: "0 6px 20px rgba(0,0,0,.35)" } },
     h("b", { style: { flex: 1 } }, "📲 Instalá Alas Nueva en el celular"),
     h("button", { class: "btn", style: { background: "#fff", color: "#1a5e2a", fontWeight: 700 }, onclick: async () => {
@@ -130,6 +139,7 @@ function mostrarBarraInstalar() {
     h("button", { class: "btn chico", style: { background: "transparent", color: "#fff", border: 0 }, onclick: () => b.remove() }, "✕"));
   document.body.append(b);
 }
+setTimeout(() => mostrarBarraInstalar(), 3000);
 window.addEventListener("appinstalled", () => { pedidoInstalar = null; document.querySelectorAll(".btn-instalar").forEach(b => b.hidden = true); toast("✓ App instalada"); });
 const instalada = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone;
 export function botonInstalar() {
