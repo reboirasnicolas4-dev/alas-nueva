@@ -1,0 +1,9 @@
+{
+  "hosting": {
+    "public": ".",
+    "ignore": ["firebase.json", ".firebaserc", "**/.*", "servidor/**", "tests/**", "node_modules/**", "package.json", "*.md", "firestore.rules"],
+    "headers": [
+      { "source": "**/*.@(js|html|webmanifest|json)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+    ]
+  }
+}

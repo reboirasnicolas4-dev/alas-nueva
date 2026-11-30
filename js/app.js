@@ -120,11 +120,11 @@ function entrar(u) {
 let pedidoInstalar = null;
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); pedidoInstalar = e; document.querySelectorAll(".btn-instalar").forEach(b => b.hidden = false); mostrarBarraInstalar(); });
 /* Barra fija abajo, en cualquier pantalla, para instalar con un toque */
-const SAMSUNG = "intent://reboirasnicolas4-dev.github.io/alas-nueva/#Intent;scheme=https;package=com.sec.android.app.sbrowser;end";
+const SAMSUNG = "";
 function mostrarBarraInstalar() {
   if (document.getElementById("barra-instalar") || matchMedia("(display-mode: standalone)").matches) return;
   if (!pedidoInstalar) {   // Chrome no deja instalar: ofrece abrirla en Samsung Internet (Android)
-    if (!/Android/i.test(navigator.userAgent) || /SamsungBrowser/i.test(navigator.userAgent)) return;
+    if (!SAMSUNG || !/Android/i.test(navigator.userAgent) || /SamsungBrowser/i.test(navigator.userAgent)) return;
     const b = h("div", { id: "barra-instalar", style: { position: "fixed", left: "10px", right: "10px", bottom: "78px", zIndex: 9999, background: "#2ea043", color: "#fff", borderRadius: "14px", padding: "10px 12px", display: "flex", alignItems: "center", gap: "10px", boxShadow: "0 6px 20px rgba(0,0,0,.35)" } },
       h("b", { style: { flex: 1 } }, "📲 Para instalarla, abrila en Samsung Internet"),
       h("a", { class: "btn", href: SAMSUNG, style: { background: "#fff", color: "#1a5e2a", fontWeight: 700 } }, "Abrir"),
