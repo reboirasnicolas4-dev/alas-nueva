@@ -10,6 +10,34 @@ const asignaciones = () => Object.fromEntries(store.lista("cuartos").map(c => [c
 const nombreLugar = k => k === "tropilla" ? "Tropilla" : k === "fuera" ? "No entra en cuartos" : k === "" ? "Sin cama" : "Cuarto " + k;
 
 let pantalla = "cuartos";
+/* Deshacer el último cambio grande (borrar sectores, vaciar cuartos, rotar) */
+let deshacer = null;
+const sacarFoto = que => { deshacer = { que, docs: JSON.parse(JSON.stringify(store.lista("cuartos"))) }; };
+function hacerDeshacer(cont) {
+  if (!deshacer) return; const ant = new Map(deshacer.docs.map(d => [d.id, d]));
+  store.lista("cuartos").slice().forEach(d => { if (!ant.has(d.id)) store.borrar("cuartos", d.id); });
+  deshacer.docs.forEach(d => store.guardar("cuartos", d));
+  store.guardar("registro", { fecha: new Date().toISOString(), usuario: store.usuario().nombre, accion: "Cuartos: deshizo", internoId: "", detalle: deshacer.que });
+  toast("Se deshizo: " + deshacer.que); deshacer = null; cont.replaceChildren(); vistaCuartos(cont);
+}
+async function borrarSectores(cont) {
+  const ps = activos().filter(i => (store.buscar("cuartos", i.id) || {}).sector);
+  if (!ps.length) { toast("Nadie tiene sector"); return; }
+  if (!await confirmar("Borrar todos los sectores", ps.length + (ps.length === 1 ? " persona queda" : " personas quedan") + " sin sector y sin cama, para armar los sectores de la semana nueva. Si te arrepentís, tocá «Deshacer».", { si: "Sí, borrar sectores" })) return;
+  sacarFoto("borrar los sectores");
+  ps.forEach(i => store.guardar("cuartos", Object.assign({}, store.buscar("cuartos", i.id), { sector: "", cuarto: "", cuartoAntes: "", antes: "tropilla" })));
+  store.guardar("registro", { fecha: new Date().toISOString(), usuario: store.usuario().nombre, accion: "Cuartos: borró todos los sectores", internoId: "", detalle: ps.length + " personas" });
+  toast("Sectores borrados: " + ps.length + " sin sector"); cont.replaceChildren(); vistaCuartos(cont);
+}
+async function vaciarCuartos(cont) {
+  const C = cfg(), ps = activos().filter(i => { const l = lugarDe(store.buscar("cuartos", i.id)); return l && l !== "tropilla" && l !== "fuera"; });
+  if (!ps.length) { toast("Los cuartos ya están vacíos"); return; }
+  if (!await confirmar("Vaciar los cuartos", ps.length + (ps.length === 1 ? " persona queda" : " personas quedan") + " sin cama (también el cuarto 3). Tropilla no se toca. Si te arrepentís, tocá «Deshacer».", { si: "Sí, vaciar" })) return;
+  sacarFoto("vaciar los cuartos");
+  ps.forEach(i => { const c = store.buscar("cuartos", i.id); store.guardar("cuartos", Object.assign({}, c, { cuarto: "", antes: lugarDe(c) })); });
+  store.guardar("registro", { fecha: new Date().toISOString(), usuario: store.usuario().nombre, accion: "Cuartos: vació los cuartos", internoId: "", detalle: ps.length + " personas sin cama" });
+  toast("Cuartos vacíos: " + ps.length + " sin cama"); cont.replaceChildren(); vistaCuartos(cont);
+}
 const busca = { q: "" };   // lo que se escribió en el buscador (queda al volver)
 export function vistaCuartos(cont) {
   const cambiar = k => { pantalla = k; cont.replaceChildren(); vistaCuartos(cont); };
@@ -26,6 +54,8 @@ export function vistaCuartos(cont) {
   cont.append(
     h("div", { class: "row wrap" }, h("h1", null, "Cuartos"), h("span", { class: "spacer" }),
       admin ? h("button", { class: "btn pri", onclick: () => planRotacion(cont) }, "🔀 Rotar cuartos") : null,
+      admin ? h("button", { class: "btn", onclick: () => vaciarCuartos(cont) }, "🧹 Vaciar cuartos") : null,
+      admin && deshacer ? h("button", { class: "btn", onclick: () => hacerDeshacer(cont) }, "↶ Deshacer (" + deshacer.que + ")") : null,
       h("button", { class: "btn", onclick: historial }, "Historial"),
       h("button", { class: "btn", onclick: () => compartir(lis, A) }, "📄 Cuartos en PDF")),
     !admin ? h("div", { class: "banner" }, "Solo los administradores pueden cambiar los cuartos.") : null,
@@ -113,13 +143,14 @@ function planRotacion(cont) {
     h("div", { class: "row wrap" }, h("span", { class: "spacer" }),
       h("button", { class: "btn", onclick: () => { p.cerrar(); planRotacion(cont); } }, "🔀 Mezclar de nuevo"),
       h("button", { class: "btn pri", onclick: () => {
+        sacarFoto("la rotación");
         const cambios = [];
         lis.forEach(i => { if (!(i.id in r.reparto)) return; const antes = lugarDe(A[i.id]), k = r.reparto[i.id]; if (antes === k) return;
           cambios.push(nombreCorto(i.nombre) + ": " + (antes || "sin cama") + " → " + (k || "sin cama"));
           store.guardar("cuartos", Object.assign({ id: i.id, sector: "", fuera: false }, A[i.id] || {}, { cuarto: k, antes })); });
         const foto = {}; lis.forEach(i => foto[i.id] = lugarDe(store.buscar("cuartos", i.id)));
         store.guardar("rotaciones", { fecha: new Date().toISOString(), por: store.usuario().nombre, cambios, reparto: foto }, { accion: "Rotó los cuartos", detalle: cambios.length + " cambios" });
-        p.cerrar(); toast("Rotación guardada"); } }, "✔ Confirmar")));
+        p.cerrar(); toast("Rotación guardada"); cont.replaceChildren(); vistaCuartos(cont); } }, "✔ Confirmar")));
   const p = hoja("Rotar cuartos", cuerpo);
 }
 
@@ -186,7 +217,12 @@ function vistaSectores(cont) {
       h("button", { class: "btn", style: { width: "100%", marginTop: "10px" }, onclick: () => { const d = sacarSector(i); p.cerrar();
         toast(d === "tropilla" ? "Sin sector · sigue en Tropilla" : d ? "Sin sector · vuelve al cuarto " + d : "Sin sector · quedó sin cama: acomodalo en Cuartos"); } }, "Sacar del sector")));
   };
-  cont.append(h("div", { class: "row wrap" }, h("h1", null, "Sectores"), h("span", { class: "spacer" }), h("span", { class: "mut" }, lis.length - sinSector.length + " con sector")),
+  cont.append(h("div", { class: "row wrap" }, h("h1", null, "Sectores"), h("span", { class: "spacer" }), h("span", { class: "mut" }, lis.length - sinSector.length + " con sector"),
+      admin ? h("button", { class: "btn", onclick: () => borrarSectores(cont) }, "🗑 Borrar todos los sectores") : null,
+      admin && deshacer ? h("button", { class: "btn", onclick: () => hacerDeshacer(cont) }, "↶ Deshacer (" + deshacer.que + ")") : null),
+    admin ? h("details", { class: "card", style: { marginBottom: "10px" } }, h("summary", null, "📋 Cómo armar la semana nueva"),
+      h("ol", { class: "small" }, h("li", null, "🗑 «Borrar todos los sectores» (quedan sin sector y sin cama)."), h("li", null, "Acá en Sectores, con «＋ Agregar», poné a cada uno en su sector: pasan solos a Tropilla."),
+        h("li", null, "Andá a 🛏 Cuartos y tocá «🔀 Rotar cuartos»: reparte a los demás en los cuartos (podés «Mezclar de nuevo»)."), h("li", null, "Si algo salió mal, «↶ Deshacer»."))) : null,
     h("p", { class: "small mut" }, "Al ponerlo en un sector pasa solo a dormir en Tropilla. Si lo sacás, vuelve al cuarto donde estaba (si hay lugar)."),
     !admin ? h("div", { class: "banner" }, "Solo los administradores pueden cambiar los sectores.") : null,
     buscador(cont, busca),
