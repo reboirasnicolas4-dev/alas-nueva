@@ -86,8 +86,10 @@ export function buscador(contenedor, estado, placeholder = "Buscar por nombre o 
     if (q && !alguno) { if (!v) { v = h("div", { class: "vacio nadie-busqueda" }, "Nadie con ese nombre."); contenedor.append(v); } }
     else if (v) v.remove();
   };
-  const inp = h("input", { type: "search", placeholder, value: estado.q || "", autocomplete: "off", oninput: e => { estado.q = e.target.value; aplicar(); } });
-  const caja = h("div", { class: "buscar" }, inp);
+  const marcar = () => caja.classList.toggle("con-texto", !!(estado.q || ""));
+  const inp = h("input", { type: "search", placeholder, value: estado.q || "", autocomplete: "off", enterkeyhint: "search", oninput: e => { estado.q = e.target.value; marcar(); aplicar(); } });
+  const caja = h("div", { class: "buscar" }, inp, h("button", { class: "borrar-q", type: "button", "aria-label": "Borrar", onclick: () => { estado.q = ""; inp.value = ""; marcar(); aplicar(); inp.focus(); } }, "✕"));
+  marcar();
   setTimeout(aplicar, 0);
   return caja;
 }
