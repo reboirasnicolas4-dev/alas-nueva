@@ -10,7 +10,7 @@ import { vistaDespensa } from "./modules/despensa.js";
 import { vistaBitacora } from "./modules/bitacora.js";
 import { proteger } from "./bloqueo.js";
 
-export const VERSION = "0.8.4";
+export const VERSION = "0.8.5";
 
 // Módulos de la app. Los que tienen "pronto" se construyen en las próximas etapas.
 const MODULOS = [
@@ -118,7 +118,18 @@ function entrar(u) {
 }
 /* ---------- Botón «Instalar» (se instala con un toque cuando Chrome lo permite) ---------- */
 let pedidoInstalar = null;
-window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); pedidoInstalar = e; document.querySelectorAll(".btn-instalar").forEach(b => b.hidden = false); });
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); pedidoInstalar = e; document.querySelectorAll(".btn-instalar").forEach(b => b.hidden = false); mostrarBarraInstalar(); });
+/* Barra fija abajo, en cualquier pantalla, para instalar con un toque */
+function mostrarBarraInstalar() {
+  if (!pedidoInstalar || document.getElementById("barra-instalar")) return;
+  const b = h("div", { id: "barra-instalar", style: { position: "fixed", left: "10px", right: "10px", bottom: "78px", zIndex: 9999, background: "#2ea043", color: "#fff", borderRadius: "14px", padding: "10px 12px", display: "flex", alignItems: "center", gap: "10px", boxShadow: "0 6px 20px rgba(0,0,0,.35)" } },
+    h("b", { style: { flex: 1 } }, "📲 Instalá Alas Nueva en el celular"),
+    h("button", { class: "btn", style: { background: "#fff", color: "#1a5e2a", fontWeight: 700 }, onclick: async () => {
+      if (!pedidoInstalar) return; pedidoInstalar.prompt(); const r = await pedidoInstalar.userChoice; pedidoInstalar = null; b.remove();
+      if (r.outcome === "accepted") toast("Instalando…"); } }, "Instalar"),
+    h("button", { class: "btn chico", style: { background: "transparent", color: "#fff", border: 0 }, onclick: () => b.remove() }, "✕"));
+  document.body.append(b);
+}
 window.addEventListener("appinstalled", () => { pedidoInstalar = null; document.querySelectorAll(".btn-instalar").forEach(b => b.hidden = true); toast("✓ App instalada"); });
 const instalada = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone;
 export function botonInstalar() {
