@@ -80,7 +80,7 @@ export function buscador(contenedor, estado, placeholder = "Buscar por nombre o 
     const q = estado.q || "";
     contenedor.querySelectorAll("[data-nom]").forEach(e => { e.style.display = coincide(e.dataset.nom, q) ? "" : "none"; });
     contenedor.querySelectorAll("[data-grupo]").forEach(g => { const ps = [...g.querySelectorAll("[data-nom]")];
-      g.style.display = !q || !ps.length || ps.some(e => e.style.display !== "none") ? "" : "none"; });
+      g.style.display = !q || ps.some(e => e.style.display !== "none") ? "" : "none"; });
     let v = contenedor.querySelector(".nadie-busqueda");
     const alguno = [...contenedor.querySelectorAll("[data-nom]")].some(e => e.style.display !== "none");
     if (q && !alguno) { if (!v) { v = h("div", { class: "vacio nadie-busqueda" }, "Nadie con ese nombre."); contenedor.append(v); } }
