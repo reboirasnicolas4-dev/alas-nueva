@@ -1,1 +1,1 @@
-{"type":"module","name":"alas-app","private":true,"scripts":{"test":"node --test tests/*.test.mjs"}}
+{"type":"module","name":"alas-nueva","private":true,"scripts":{"test":"node --test tests/*.test.mjs"}}

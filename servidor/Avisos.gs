@@ -3,7 +3,7 @@
    Todo sobre la base NUEVA (alas-v2). No toca las apps ni planillas actuales.
    Correr una vez: instalarActivadores()
    ===================================================================== */
-const APP_URL = "https://reboirasnicolas4-dev.github.io/alas-app/";
+const APP_URL = "https://reboirasnicolas4-dev.github.io/alas-nueva/";
 const DIAS_TXT = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 
 /* ---------- Leer la base nueva ---------- */
