@@ -64,9 +64,31 @@ function destallo(cont) {
   const ds = store.lista("internos").filter(x => x.destallo).sort((a, b) => (a.destallo.hasta ? 1 : 0) - (b.destallo.hasta ? 1 : 0) || a.destallo.desde.localeCompare(b.destallo.desde));
   const admin = store.puede("editar");
   cont.append(h("h1", null, "Destallo"), h("p", { class: "mut" }, "Etapa 4 opcional: 3 meses más como parte del equipo."),
-    ds.length ? h("div", { class: "lista" }, ds.map(x => h("div", { class: "int", style: { cursor: "default" } }, avatar(x),
-      h("div", null, h("div", { class: "nom" }, x.nombre), h("div", { class: "det" }, "Desde el " + fd(parse(x.destallo.desde)) + (x.destallo.hasta ? " · terminó el " + fd(parse(x.destallo.hasta)) + " (" + x.destallo.motivo + ")" : "") + (x.destallo.nota ? " · " + x.destallo.nota : ""))),
-      admin && !x.destallo.hasta ? h("button", { class: "btn chico der", onclick: () => baja(x) }, "Dar de baja") : null))) : h("div", { class: "vacio" }, "Nadie está haciendo el destallo."));
+    ds.length ? h("div", { class: "lista" }, ds.map(x => h("div", { class: "int", style: { cursor: admin ? "pointer" : "default" }, onclick: admin ? () => editar(x) : null }, avatar(x),
+      h("div", null, h("div", { class: "nom" }, x.nombre), h("div", { class: "det" }, "Desde el " + fd(parse(x.destallo.desde)) + (x.destallo.hasta ? " · terminó el " + fd(parse(x.destallo.hasta)) + " (" + x.destallo.motivo + ")" : "") + (x.destallo.nota ? " · " + x.destallo.nota : "")),
+        String(x.cedula || "").replace(/\D/g, "") ? null : h("div", { class: "det", style: { color: "#b45309" } }, "Sin cédula")),
+      admin ? h("span", { class: "der mut", style: { fontSize: "20px" } }, "›") : null))) : h("div", { class: "vacio" }, "Nadie está haciendo el destallo."),
+    admin && ds.length ? h("p", { class: "mut", style: { marginTop: "10px" } }, "Tocá a una persona para corregir sus datos, darla de baja o quitarla.") : null);
+  function editar(x) {
+    const d = x.destallo, f = h("form", { onsubmit: e => { e.preventDefault();
+        const nom = f.elements.nombre.value.trim(); if (!nom) return toast("Falta el nombre");
+        x.nombre = nom; x.cedula = f.elements.cedula.value.trim();
+        x.destallo = Object.assign({}, d, { desde: f.elements.desde.value || d.desde, nota: f.elements.nota.value.trim() });
+        store.guardar("internos", x, { accion: "Corrigió datos del destallo", detalle: x.nombre }); p.cerrar(); toast("Guardado"); } },
+      campo("Nombre", h("input", { type: "text", name: "nombre", value: x.nombre || "" })),
+      campo("Cédula", h("input", { type: "text", name: "cedula", inputmode: "numeric", placeholder: "Ej: 4.567.890-1", value: x.cedula || "" })),
+      campo("En el destallo desde", h("input", { type: "date", name: "desde", value: d.desde || "" })),
+      campo("Qué hace / nota", h("input", { type: "text", name: "nota", value: d.nota || "" })),
+      h("button", { class: "btn pri", style: { width: "100%" } }, "Guardar cambios"),
+      h("div", { class: "row", style: { marginTop: "14px", gap: "8px" } },
+        d.hasta
+          ? h("button", { type: "button", class: "btn", style: { flex: 1 }, onclick: () => { x.destallo = Object.assign({}, d, { hasta: "", motivo: "", notaSalida: "" }); store.guardar("internos", x, { accion: "Volvió al destallo", detalle: x.nombre }); p.cerrar(); toast("Volvió al Destallo"); } }, "Volver al Destallo")
+          : h("button", { type: "button", class: "btn", style: { flex: 1 }, onclick: () => { p.cerrar(); baja(x); } }, "Dar de baja"),
+        h("button", { type: "button", class: "btn peligro", style: { flex: 1 }, onclick: async () => {
+          if (!(await confirmar("¿Quitar a " + nombreCorto(x.nombre) + " del Destallo?", "Usalo solo si se cargó por error. Sigue en Egresados, pero ya no aparece en el Destallo.", { si: "Sí, quitar", peligro: true }))) return;
+          delete x.destallo; store.guardar("internos", x, { accion: "Quitado del destallo", detalle: x.nombre + " (cargado por error)" }); p.cerrar(); toast("Quitado del Destallo"); } }, "Quitar")));
+    const p = hoja(nombreCorto(x.nombre), f);
+  }
   function baja(x) {
     const f = h("form", { onsubmit: e => { e.preventDefault(); x.destallo = Object.assign({}, x.destallo, { hasta: f.elements.fecha.value, motivo: f.elements.motivo.value, notaSalida: f.elements.nota.value.trim() });
       store.guardar("internos", x, { accion: "Baja del destallo", detalle: x.nombre + ": " + x.destallo.motivo }); p.cerrar(); toast("Anotado"); } },
