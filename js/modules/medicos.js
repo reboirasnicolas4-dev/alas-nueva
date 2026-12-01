@@ -103,7 +103,7 @@ function detalle(t) {
     h("dl", { class: "datos" },
       h("dt", null, "Cuándo"), h("dd", null, DIAS[parse(t.fecha).getDay()] + " " + fd(parse(t.fecha)) + (t.hora ? " a las " + t.hora : "")),
       h("dt", null, "Dónde"), h("dd", null, t.lugar || "—"), h("dt", null, "Médico"), h("dd", null, t.especialidad || "—"),
-      h("dt", null, "Viaje"), h("dd", null, [t.medio ? MEDIOS[t.medio] : "", t.sale ? "sale " + t.sale : "", t.acompana ? "lo lleva " + t.acompana : ""].filter(Boolean).join(" · ") || "sin organizar"),
+      h("dt", null, "Viaje"), h("dd", null, [t.medio ? MEDIOS[t.medio] : "", t.sale ? "sale " + t.sale : "", t.acompana ? "lo lleva " + t.acompana : "", t.contencion ? "🤝 va " + t.contencion + " de contención" : ""].filter(Boolean).join(" · ") || "sin organizar"),
       h("dt", null, "Lleva"), h("dd", null, (t.lleva || []).join(", ") || "—"),
       h("dt", null, "Viáticos"), h("dd", null, VIA[t.viatico] + (t.monto ? " · $" + t.monto : "")),
       h("dt", null, "Familia"), h("dd", null, [t.familia, t.telefono].filter(Boolean).join(" · ") || "—"),
@@ -167,11 +167,13 @@ export function formTurno(t, base) {
 
 function viaje(t) {
   const f = h("form", { onsubmit: e => { e.preventDefault(); const el = f.elements;
-    Object.assign(t, { medio: el.medio.value, sale: el.sale.value, acompana: el.acompana.value.trim(), lleva: LLEVA.filter(x => el["ll-" + x].checked) });
+    Object.assign(t, { medio: el.medio.value, sale: el.sale.value, acompana: el.acompana.value.trim(), contencionId: el.cont.value, contencion: el.cont.value ? (store.buscar("internos", el.cont.value) || {}).nombre || "" : "", lleva: LLEVA.filter(x => el["ll-" + x].checked) });
     store.guardar("turnos", t, { accion: "Organizó viaje al médico", detalle: t.nombre, internoId: t.internoId }); toast("Viaje guardado"); p.cerrar(); } },
     campo("Cómo va", h("select", { name: "medio" }, h("option", { value: "" }, "—"), Object.entries(MEDIOS).map(([k, v]) => h("option", { value: k, selected: t.medio === k }, v)))),
     campo("Sale a las (opcional)", h("input", { type: "time", name: "sale", value: t.sale || "" })),
     campo("Quién lo lleva", h("input", { type: "text", name: "acompana", value: t.acompana || "" })),
+    campo("🤝 Va de contención (otro interno, opcional)", h("select", { name: "cont" }, h("option", { value: "" }, "— Nadie —"),
+      activos().filter(x => x.id !== t.internoId).map(x => h("option", { value: x.id, selected: t.contencionId === x.id }, x.nombre)))),
     h("p", { class: "small mut" }, "Qué tiene que llevar:"),
     h("div", { class: "chips" }, LLEVA.map(x => h("label", { class: "chip row" }, h("input", { type: "checkbox", name: "ll-" + x, checked: (t.lleva || []).includes(x) }), x))),
     h("button", { class: "btn pri", style: { width: "100%" } }, "Guardar"));

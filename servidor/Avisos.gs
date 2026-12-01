@@ -81,7 +81,7 @@ function avisoSalidas() {
   const hoy = hoy_(), r = reglas_(), salen = {}, vuelven = { 0: [], 1: [] };
   leer_("internos").filter(i => i.estado === "activo" && i.ingreso).forEach(i => salidas_(i, r).evs.forEach(e => {
     const ds = Math.round((e.d - hoy) / 864e5), dv = Math.round((e.v - hoy) / 864e5);
-    if (ds >= 0 && ds <= 4) (salen[ds] = salen[ds] || []).push(i.nombre + (ds === 0 && i.horaSal ? " · " + i.horaSal : ""));
+    if (ds >= 0 && ds <= 4) (salen[ds] = salen[ds] || []).push(i.nombre + (ds === 0 && i.horaSal ? " · " + i.horaSal : "") + (i.cont && i.cont.d === ISO_(e.d) ? " · con " + i.cont.nombre + " de contención" : ""));
     if (ds < 0 && (dv === 0 || dv === 1)) vuelven[dv].push(i.nombre);
   }));
   const L = [], g = (t, l) => { if (l && l.length) L.push(t + ":\n" + l.map(x => "• " + x).join("\n")); };
@@ -102,7 +102,7 @@ function avisoMedicos() {
     if (n <= 3 && (!t.acompana || !t.medio)) falta.push("🚐 Organizar el viaje");
     if (n <= 1) { const fp = LLEVA.filter(x => (t.lleva || []).indexOf(x) < 0); if (fp.length) falta.push("🪪 Preparar: " + fp.join(", ")); }
     const d = P_(t.fecha), cuando = n === 0 ? "HOY" : n === 1 ? "Mañana" : "En " + n + " días (" + DIAS_TXT[d.getDay()] + " " + t.fecha.slice(8, 10) + "/" + t.fecha.slice(5, 7) + ")";
-    avisar_("medicos", (falta.length ? "⚠️ " : "🩺 ") + "Médico: " + t.nombre, cuando + (t.hora ? " a las " + t.hora : "") + (t.lugar ? " en " + t.lugar : "") + (falta.length ? "\nFALTA:\n" + falta.join("\n") : "\n✅ Todo listo"), "turno-" + t.id);
+    avisar_("medicos", (falta.length ? "⚠️ " : "🩺 ") + "Médico: " + t.nombre, cuando + (t.hora ? " a las " + t.hora : "") + (t.lugar ? " en " + t.lugar : "") + (t.contencion ? "\n🤝 Va " + t.contencion + " de contención" : "") + (falta.length ? "\nFALTA:\n" + falta.join("\n") : "\n✅ Todo listo"), "turno-" + t.id);
   });
 }
 
@@ -118,14 +118,14 @@ function resumenDiario() {
   const hoy = hoy_(), ayer = ADD_D(hoy, -1), sAyer = ISO_(ayer), r = reglas_(), ints = leer_("internos");
   const act = ints.filter(i => i.estado === "activo" && i.ingreso), salen = [], vuelven = [], terminan = [], ingresaron = [];
   act.forEach(i => { const s = salidas_(i, r);
-    s.evs.forEach(e => { if (+e.d === +hoy) salen.push(i.nombre + (i.horaSal ? " (" + i.horaSal + ")" : "")); if (+e.v === +hoy) vuelven.push(i.nombre); });
+    s.evs.forEach(e => { if (+e.d === +hoy) salen.push(i.nombre + (i.horaSal ? " (" + i.horaSal + ")" : "") + (i.cont && i.cont.d === ISO_(e.d) ? " · con " + i.cont.nombre + " de contención" : "")); if (+e.v === +hoy) vuelven.push(i.nombre); });
     const df = Math.round((s.fin - hoy) / 864e5); if (df >= 0 && df <= 7) terminan.push(i.nombre + " (" + Utilities.formatDate(s.fin, ZONA, "dd/MM") + ")");
     if (i.ingreso === sAyer) ingresaron.push(i.nombre + " (" + i.tipo + ")"); });
   const egresaron = ints.filter(i => i.egreso && i.egreso.fecha === sAyer).map(i => i.nombre + ": " + i.egreso.motivo + (i.egreso.nota ? " · " + i.egreso.nota : ""));
   const urg = leer_("bitacora").filter(b => b.tipo === "urgente" && !b.anulado && b.fecha.slice(0, 10) >= sAyer).map(b => b.nombre + ": " + b.texto.slice(0, 140));
   const noTomo = leer_("entregas").filter(e => e.fecha === sAyer && e.estado === "no").map(e => e.nombre + " (" + e.toma + ")" + (e.motivo ? ": " + e.motivo : ""));
   const enCasa = {}; act.forEach(i => enCasa[i.id] = true);
-  const meds = leer_("turnos").filter(t => t.estado === "pendiente" && enCasa[t.internoId] && t.fecha >= ISO_(hoy) && t.fecha <= ISO_(ADD_D(hoy, 3))).map(t => t.fecha.slice(8, 10) + "/" + t.fecha.slice(5, 7) + " " + t.nombre + (t.especialidad ? " · " + t.especialidad : ""));
+  const meds = leer_("turnos").filter(t => t.estado === "pendiente" && enCasa[t.internoId] && t.fecha >= ISO_(hoy) && t.fecha <= ISO_(ADD_D(hoy, 3))).map(t => t.fecha.slice(8, 10) + "/" + t.fecha.slice(5, 7) + " " + t.nombre + (t.especialidad ? " · " + t.especialidad : "") + (t.contencion ? " · con " + t.contencion : ""));
   const bloque = (t, l) => "<h3 style='font-family:Georgia;margin:16px 0 4px'>" + t + "</h3>" + (l.length ? "<ul>" + l.map(x => "<li>" + String(x).replace(/</g, "&lt;") + "</li>").join("") + "</ul>" : "<p style='color:#888'>Nada.</p>");
   const html = "<div style='font-family:Arial;max-width:600px'><h2 style='font-family:Georgia;color:#7a4a12'>Alas de Libertad · resumen del " + Utilities.formatDate(hoy, ZONA, "dd/MM/yyyy") + "</h2><p>En la casa: <b>" + act.length + "</b></p>" +
     bloque("🚪 Salen hoy", salen) + bloque("🏠 Vuelven hoy", vuelven) + bloque("🏁 Terminan en 7 días", terminan) + bloque("➕ Ingresaron ayer", ingresaron) + bloque("➖ Egresaron ayer", egresaron) +

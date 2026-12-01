@@ -80,14 +80,14 @@ export function vistaHoy(cont, { ir }) {
           h("div", null, h("h3", null, (t === "desayuno" || t === "almuerzo" ? "Ahora toca el " : "Ahora toca la ") + tn.toLowerCase()),
             h("div", { class: "mut" }, ct.hechas + " de " + ct.tot + " marcados"), h("div", { class: "small", style: { color: "var(--acc)", fontWeight: 700, marginTop: "4px" } }, "Ir a Medicación ›")))),
       h("div", { class: "card" }, h("h3", null, "🚪 De salida ahora"),
-        afuera.length ? h("ul", { class: "lim" }, afuera.map(({ i, c }) => persona(i, "vuelve " + cuando(c.vuelveEn)))) : h("p", { class: "mut" }, "Nadie está de salida.")),
+        afuera.length ? h("ul", { class: "lim" }, afuera.map(({ i, c }) => persona(i, (c.afuera.cont ? "🤝 de contención con " + nombreCorto(c.afuera.de) + " · " : i.cont && i.cont.d === iso(c.afuera.d) && !(i.cont.antes && i.cont.antes <= hIso) ? "con " + nombreCorto(i.cont.nombre) + " · " : "") + "vuelve " + cuando(c.vuelveEn)))) : h("p", { class: "mut" }, "Nadie está de salida.")),
       h("div", { class: "card" }, h("h3", null, "📅 Salen en los próximos 7 días"),
-        salen.length ? h("ul", { class: "lim" }, salen.map(({ i, e, ds }) => persona(i, cuando(ds) + (i.horaSal && ds === days(hoy, e.d) ? " · " + i.horaSal : "")))) : h("p", { class: "mut" }, "Nadie sale esta semana.")),
+        salen.length ? h("ul", { class: "lim" }, salen.map(({ i, e, ds }) => persona(i, cuando(ds) + (i.horaSal && ds === days(hoy, e.d) ? " · " + i.horaSal : "") + (i.cont && i.cont.d === iso(e.d) ? " · 🤝 " + nombreCorto(i.cont.nombre) : i.contSal && i.contSal.d === iso(e.d) ? " · de contención con " + nombreCorto(i.contSal.nombre) : "")))) : h("p", { class: "mut" }, "Nadie sale esta semana.")),
       h("div", { class: "card" }, h("h3", null, "🏁 Terminan pronto"),
         terminan.length ? h("ul", { class: "lim" }, terminan.map(({ i, c }) => persona(i, fd(c.fin)))) : h("p", { class: "mut" }, "Nadie termina en los próximos 10 días.")),
       h("div", { class: "card" }, h("h3", { style: { cursor: "pointer" }, onclick: () => ir("medicos") }, "🩺 Médicos esta semana ›"),
         turnos.length ? h("ul", { class: "lim" }, turnos.map(t => { const fl = falta(t, hoy), i = porId(t.internoId);
-          return persona(i, cuando(days(hoy, parse(t.fecha))) + (t.hora ? " " + t.hora : "") + (fl.length ? " · ⚠ falta " + fl.length : " · ✅")); })) : h("p", { class: "mut" }, "No hay médicos en los próximos 7 días.")),
+          return persona(i, cuando(days(hoy, parse(t.fecha))) + (t.hora ? " " + t.hora : "") + (t.contencion ? " · 🤝 " + nombreCorto(t.contencion) : "") + (fl.length ? " · ⚠ falta " + fl.length : " · ✅")); })) : h("p", { class: "mut" }, "No hay médicos en los próximos 7 días.")),
       store.puede("editar") ? h("div", { class: "card" }, h("h3", { style: { cursor: "pointer" }, onclick: () => ir("mas", "mensualidad") }, "💵 Mensualidad y MIDES ›"),
         mens.length ? h("ul", { class: "lim" }, mens.map(x => persona(x.i, txtMens(x)))) : h("p", { class: "mut" }, "Nadie debe ni le toca en los próximos 3 días.")) : null));
 }

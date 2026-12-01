@@ -75,6 +75,12 @@ export function calcular(it, hoy, r = DEFAULT_REGLAS) {
   const pendiente = e => !e.conf && +e.d === +hoy; // una salida de hoy no cuenta hasta tocar «Salió hoy»
   let vuelveEn = null, afuera = null;
   for (const e of evs) if (!pendiente(e) && hoy >= e.d && hoy <= e.v) { vuelveEn = days(hoy, e.v); afuera = e; }
+  // De contención con otro interno: está afuera esos días aunque no sea su salida (si volvió antes, desde ese día ya está en la casa)
+  const cs = it.contSal;
+  if (cs && cs.d && cs.v && !afuera) {
+    const d = parse(cs.d), v = parse(cs.v), antes = cs.antes ? parse(cs.antes) : null;
+    if ((cs.conf || +d !== +hoy) && hoy >= d && hoy <= v && !(antes && hoy >= antes)) { afuera = { d, v, cont: true, de: cs.nombre || "" }; vuelveEn = days(hoy, v); }
+  }
   const fut = evs.filter(e => e.d >= hoy).sort((a, b) => a.d - b.d);
   const sal = fut.length ? fut[0] : null;
   return {

@@ -157,7 +157,8 @@ export function ficha(it, pest = "datos") {
     // si ya egresó, solo las salidas que hizo mientras estaba en la casa
     const lis = [...c.evs].filter(e => it.estado === "activo" || (it.egreso && e.d <= parse(it.egreso.fecha))).sort((a, b) => a.d - b.d);
     return h("div", null,
-      c.afuera && it.estado === "activo" ? h("div", { class: "banner" }, "🚪 Está de salida: vuelve el " + fd(c.afuera.v) + (c.vuelveEn === 0 ? " (hoy)" : "")) : null,
+      c.afuera && it.estado === "activo" ? h("div", { class: "banner" }, (c.afuera.cont ? "🤝 Está de contención con " + nombreCorto(c.afuera.de) : "🚪 Está de salida") + ": vuelve el " + fd(c.afuera.v) + (c.vuelveEn === 0 ? " (hoy)" : "")) : null,
+      bloqueCont(it, lis, hoy, admin, () => p.cerrar()),
       h("ul", { class: "lim" }, lis.map(e => h("li", null,
         h("b", { class: "num" }, (e.n || "") + "ª"), h("span", null, fd(e.d) + " → " + fd(e.v)),
         e.man ? h("span", { class: "tag" }, "a mano") : null,
@@ -165,8 +166,8 @@ export function ficha(it, pest = "datos") {
         h("span", { class: "small mut" }, e.v < hoy ? "pasó" : e.d <= hoy ? "ahora" : "en " + days(hoy, e.d) + " d")))),
       !lis.length ? h("p", { class: "mut" }, "No tiene salidas pendientes.") : null,
       admin && it.estado === "activo" ? h("div", { class: "row wrap", style: { marginTop: "14px" } },
-        c.sal && +c.sal === +hoy && !c.afuera ? h("button", { class: "btn pri", onclick: () => { it.salioConf = iso(hoy); if (!it.salio || it.salio !== iso(hoy)) { it.salio = iso(hoy); it.vuelve = iso(addD(hoy, (c.salNum <= r.salidasCortas ? r.diasSalidaCorta : r.diasSalidaLarga))); } store.guardar("internos", it, { accion: "Salió", detalle: it.nombre + " vuelve el " + fd(parse(it.vuelve)) }); toast("Anotado: salió hoy"); p.cerrar(); } }, "✔ Salió hoy") : null,
-        c.sal ? h("button", { class: "btn", onclick: () => { it.noSalio = iso(c.sal); store.guardar("internos", it, { accion: "No salió", detalle: it.nombre + " " + fd(c.sal) }); toast("Marcado: no salió"); p.cerrar(); } }, "No salió") : null,
+        c.sal && +c.sal === +hoy && !c.afuera ? h("button", { class: "btn pri", onclick: () => { it.salioConf = iso(hoy); if (!it.salio || it.salio !== iso(hoy)) { it.salio = iso(hoy); it.vuelve = iso(addD(hoy, (c.salNum <= r.salidasCortas ? r.diasSalidaCorta : r.diasSalidaLarga))); } store.guardar("internos", it, { accion: "Salió", detalle: it.nombre + " vuelve el " + fd(parse(it.vuelve)) }); contSalio(it, iso(hoy)); toast(it.cont && it.cont.d === iso(hoy) ? "Anotado: salieron los dos" : "Anotado: salió hoy"); p.cerrar(); } }, "✔ Salió hoy") : null,
+        c.sal ? h("button", { class: "btn", onclick: () => { it.noSalio = iso(c.sal); if (it.cont && it.cont.d === iso(c.sal)) limpiarCont(it); store.guardar("internos", it, { accion: "No salió", detalle: it.nombre + " " + fd(c.sal) }); toast("Marcado: no salió"); p.cerrar(); } }, "No salió") : null,
         h("button", { class: "btn", onclick: () => { p.cerrar(); salidaAMano(it); } }, "📅 Poner salida a mano")) : null);
   };
   /* Historial: todo lo que pasó con esta persona, venga de donde venga (Bitácora, Médicos, Medicación, Salidas, Mensualidad, cambios) */
@@ -247,7 +248,9 @@ function salidaAMano(it) {
   const c = calc(it), base = c.sal || hoy0();
   const f = h("form", { onsubmit: e => { e.preventDefault();
     const s = f.elements.salio.value, v = f.elements.vuelve.value; if (!s || !v || v < s) { toast("Revisá las fechas"); return; }
+    const antes = it.salio || (c.sal ? iso(c.sal) : "");
     Object.assign(it, { salio: s, vuelve: v, horaSal: f.elements.hora.value, salioConf: "" });
+    if (it.cont && it.cont.d === antes) moverCont(it, s, v);
     store.guardar("internos", it, { accion: "Salida a mano", detalle: it.nombre + " " + fd(parse(s)) + " → " + fd(parse(v)) });
     toast("Salida guardada"); p.cerrar(); } },
     campo("Sale el", h("input", { type: "date", name: "salio", value: it.salio || iso(base) })),
@@ -259,6 +262,82 @@ function salidaAMano(it) {
       store.guardar("internos", it, { accion: "Salida a mano quitada", detalle: it.nombre + " (vuelve a calcularse sola)", internoId: it.id });
       toast("Las salidas se calculan solas de nuevo"); p.cerrar(); } }, "↺ Volver a automático (quitar la salida a mano)") : null);
   const p = hoja("Salida de " + nombreCorto(it.nombre), f);
+}
+
+/* ---------- Contención: otro interno (con más tiempo) que acompaña a uno en su salida ----------
+   it.cont = { id, nombre, d, v, cuenta, antes } en el que sale · comp.contSal = { de, nombre, d, v, conf, antes } en el que acompaña.
+   Si «le cuenta como su salida», al que acompaña además se le pone esa salida a mano (corre su número de salida). */
+export const contDe = it => it && it.cont && it.cont.id ? store.buscar("internos", it.cont.id) : null;
+function limpiarCont(it) {
+  const comp = contDe(it);
+  if (comp && comp.contSal && comp.contSal.de === it.id) {
+    if (it.cont.cuenta && comp.salio === comp.contSal.d) { delete comp.salio; delete comp.vuelve; delete comp.salioConf; }
+    delete comp.contSal; store.guardar("internos", comp, { accion: "Ya no va de contención", detalle: comp.nombre + " (con " + it.nombre + ")" });
+  }
+  delete it.cont;
+}
+function moverCont(it, d, v) {
+  const comp = contDe(it), viejo = it.cont.d; Object.assign(it.cont, { d, v });
+  if (comp && comp.contSal && comp.contSal.de === it.id) {
+    Object.assign(comp.contSal, { d, v, conf: false });
+    if (it.cont.cuenta && comp.salio === viejo) Object.assign(comp, { salio: d, vuelve: v, salioConf: "" });
+    store.guardar("internos", comp);
+  }
+}
+function contSalio(it, d) {
+  if (!it.cont || it.cont.d !== d) return; const comp = contDe(it);
+  if (comp && comp.contSal && comp.contSal.de === it.id) { comp.contSal.conf = true; if (it.cont.cuenta && comp.salio === d) comp.salioConf = d; store.guardar("internos", comp, { accion: "Salió de contención", detalle: comp.nombre + " con " + it.nombre }); }
+}
+function contAntes(sale, comp) {
+  const hoyI = iso(hoy0());
+  if (sale && sale.cont) { sale.cont.antes = hoyI; store.guardar("internos", sale); }
+  if (comp && comp.contSal) { comp.contSal.antes = hoyI; if (sale && sale.cont && sale.cont.cuenta && comp.salio === comp.contSal.d) comp.vuelve = hoyI;
+    store.guardar("internos", comp, { accion: "La contención volvió antes", detalle: comp.nombre + " volvió el " + fd(hoy0()) + (sale ? " (fue con " + sale.nombre + ")" : "") }); }
+  toast("Anotado: la contención ya volvió");
+}
+/* En la ficha (pestaña Salidas): quién va de contención en su próxima salida, o con quién va él de contención */
+function bloqueCont(it, lis, hoy, admin, cerrar) {
+  if (it.estado !== "activo") return null;
+  const prox = lis.find(e => e.v >= hoy), hoyI = iso(hoy), out = [];
+  const cs = it.contSal, de = cs ? store.buscar("internos", cs.de) : null;
+  if (cs && parse(cs.v) >= hoy) {
+    const volvio = cs.antes && cs.antes <= hoyI;
+    out.push(h("div", { class: "card", style: { borderColor: "#2b4a7a", marginBottom: "10px" } },
+      h("b", null, "🤝 Va de contención con " + (de ? nombreCorto(de.nombre) : cs.nombre)), h("div", { class: "small mut" }, "Del " + fd(parse(cs.d)) + " al " + fd(parse(cs.v)) + (volvio ? " · volvió antes, el " + fd(parse(cs.antes)) : "") + (de && de.cont && de.cont.cuenta ? " · le cuenta como su salida" : " · no le cambia sus salidas")),
+      admin && !volvio && cs.conf && hoy >= parse(cs.d) ? h("button", { class: "btn chico", style: { marginTop: "8px" }, onclick: () => { contAntes(de, it); cerrar(); } }, "↩ Volvió antes") : null));
+  }
+  if (prox) {
+    const tiene = it.cont && it.cont.d === iso(prox.d), comp = tiene ? contDe(it) : null, volvio = tiene && it.cont.antes && it.cont.antes <= hoyI;
+    out.push(h("div", { class: "card", style: { borderColor: tiene ? "#2b4a7a" : "var(--line)", marginBottom: "10px" } },
+      h("div", { class: "row wrap" }, h("div", { style: { flex: 1 } },
+        h("b", null, tiene ? "🤝 Contención: " + nombreCorto(comp ? comp.nombre : it.cont.nombre) : "🤝 Contención"),
+        h("div", { class: "small mut" }, tiene ? "Va con él del " + fd(prox.d) + " al " + fd(prox.v) + (volvio ? " · volvió antes, el " + fd(parse(it.cont.antes)) : "") + (it.cont.cuenta ? " · le cuenta como su salida" : "")
+          : "Nadie va de contención en la salida del " + fd(prox.d))),
+        admin ? h("button", { class: "btn chico", onclick: () => { cerrar(); contencion(it, prox); } }, tiene ? "Cambiar" : "＋ Poner contención") : null,
+        admin && tiene && !volvio && comp && comp.contSal && comp.contSal.conf && hoy >= prox.d ? h("button", { class: "btn chico", onclick: () => { contAntes(it, comp); cerrar(); } }, "↩ La contención volvió antes") : null)));
+  }
+  return out.length ? out : null;
+}
+export function contencion(it, e) {
+  const otros = activos().filter(x => x.id !== it.id && x.id !== (it.contSal && it.contSal.de));
+  const f = h("form", { onsubmit: e2 => { e2.preventDefault();
+    const id = f.elements.comp.value, cuenta = f.elements.cuenta.checked, d = iso(e.d), v = iso(e.v), sale = it.salioConf === d;
+    if (it.cont) limpiarCont(it);
+    if (id) {
+      const comp = store.buscar("internos", id);
+      it.cont = { id, nombre: comp.nombre, d, v, cuenta, antes: "" };
+      comp.contSal = { de: it.id, nombre: it.nombre, d, v, conf: sale, antes: "" };
+      if (cuenta) Object.assign(comp, { salio: d, vuelve: v, salioConf: sale ? d : "" });
+      store.guardar("internos", comp, { accion: "Va de contención", detalle: comp.nombre + " con " + it.nombre + " (" + fd(e.d) + " → " + fd(e.v) + ")" + (cuenta ? " · le cuenta como su salida" : "") });
+    }
+    store.guardar("internos", it, { accion: id ? "Contención en la salida" : "Quitó la contención", detalle: it.nombre + " " + fd(e.d) + (id ? ": va " + store.buscar("internos", id).nombre : "") });
+    toast(id ? "Contención anotada" : "Sin contención"); p.cerrar(); } },
+    h("p", { class: "small mut", style: { marginTop: 0 } }, "Salida del " + fd(e.d) + " al " + fd(e.v) + ". La contención va esos mismos días; si vuelve antes, se marca en la ficha."),
+    campo("Interno que va de contención", h("select", { name: "comp" }, h("option", { value: "" }, "— Nadie —"),
+      otros.map(x => h("option", { value: x.id, selected: it.cont && it.cont.id === x.id }, x.nombre + " · " + calc(x).lleva)))),
+    h("label", { class: "f row small", style: { gap: "8px" } }, h("input", { type: "checkbox", name: "cuenta", checked: !!(it.cont && it.cont.cuenta) }), "Le cuenta como su propia salida (le corre la próxima)"),
+    h("button", { class: "btn pri", style: { width: "100%" } }, "Guardar"));
+  const p = hoja("🤝 Contención de " + nombreCorto(it.nombre), f);
 }
 
 export function egreso(it) {
