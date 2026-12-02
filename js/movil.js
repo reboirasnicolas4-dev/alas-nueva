@@ -9,9 +9,10 @@ export const esCelular = () => matchMedia("(max-width: 899px)").matches;
 
 function acomodar(main) {
   if (!esCelular()) return;
-  main.querySelectorAll(":scope > .fab-movil").forEach(b => b.remove());
   const cab = [...main.querySelectorAll(":scope > .row")].find(r => r.querySelector(":scope > h1"));
-  if (!cab || cab.dataset.movil) return;
+  if (cab && cab.dataset.movil) return;      // ya está acomodada
+  main.querySelectorAll(":scope > .fab-movil").forEach(b => b.remove());
+  if (!cab) return;
   cab.dataset.movil = "1"; cab.classList.add("cab-movil");
   const botones = [...cab.querySelectorAll(":scope > button.btn")].filter(b => !b.hidden);
   if (!botones.length) return;
