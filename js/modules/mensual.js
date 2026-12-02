@@ -44,7 +44,8 @@ export function mensualidad(cont) {
   const ir = n => { mesSel = mesDe(new Date(y, mm - 1 + n, 1)); redibujar(); };
   const tild = id => store.buscar("mensualidad", m + "|" + id);
   const esGrupo = i => grupo === "MIDES" ? i.tipo === "MIDES" : i.tipo !== "MIDES";
-  const lis = quienesPagan(m).filter(esGrupo);
+  // Ordenados por día de cobro (el más cercano primero); los que ya pagaron/avisados van al final
+  const lis = quienesPagan(m).filter(esGrupo).sort((a, b) => (!!tild(a.id) - !!tild(b.id)) || (diaCobro(a, y, mm) - diaCobro(b, y, mm)) || String(a.nombre).localeCompare(String(b.nombre)));
   const hechos = lis.filter(i => tild(i.id)).length, atras = lis.filter(i => !tild(i.id) && diaCobro(i, y, mm) < hoy0()).length;
   const cuenta = g => quienesPagan(m).filter(i => g === "MIDES" ? i.tipo === "MIDES" : i.tipo !== "MIDES").length;
   cont.append(h("h1", null, "📅 Mensualidad"),
