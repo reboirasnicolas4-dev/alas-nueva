@@ -3,7 +3,7 @@ import * as store from "../data/store.js";
 import { hacerPDF, encabezado, ajustar, cortar } from "../pdf.js";
 import { calcular, hoy0, iso, parse, tomaPorHora, porIngreso, addD, fd } from "../logic/fechas.js";
 
-let toma = tomaPorHora(), tomaAMano = false, verHechos = true;
+let toma = tomaPorHora(), tomaAMano = false, verHechos = true, ultimo = { id: "", t: 0 };
 
 // Quiénes toman en esa toma ese día (sin los que están de salida ni los que todavía no ingresaron)
 export function quienesToman(t, fecha = hoy0()) {
@@ -37,15 +37,21 @@ export function vistaMedicacion(cont) {
     return h("div", { "data-nom": i.nombre, class: "med" + (m ? (m.estado === "dada" ? " dada" : " no") : "") }, avatar(i),
       h("div", { class: "q" }, h("b", null, i.nombre), h("div", { class: "dosis" }, i.meds[toma]),
         m ? h("div", { class: "small mut" }, (m.estado === "dada" ? "Dada" : "No la tomó" + (m.motivo ? ": " + m.motivo : "")) + " · " + m.hora + " · " + m.usuario) : null),
-      admin ? (m ? h("button", { class: "btn chico", onclick: () => desmarcar(m) }, "Deshacer")
+      admin ? (m ? h("button", { class: "btn chico", onclick: () => desmarcar(m, true) }, "Deshacer")
         : h("div", { class: "row" }, h("button", { class: "btn chico", onclick: () => noTomo(i) }, "No"), h("button", { class: "btn pri", onclick: () => marcar(i, "dada") }, "✓ Dada"))) : null);
   }
   function marcar(i, estado, motivo = "") {
-    const e = store.guardar("entregas", { fecha: f, toma, internoId: i.id, nombre: i.nombre, estado, motivo, medicacion: i.meds[toma], usuario: store.usuario().nombre, hora: new Date().toTimeString().slice(0, 5) },
+    // si la pantalla quedó abierta de un día para otro, no marca con la fecha vieja
+    if (iso(hoy0()) !== f) { toast("Cambió el día: se actualizó la lista. Marcá de nuevo."); cont.replaceChildren(); vistaMedicacion(cont); return; }
+    if (marcaDe(f, toma, i.id)) return;            // ya estaba marcada (doble toque o desde otro celular)
+    ultimo = { id: i.id, t: Date.now() };
+    const e = store.guardar("entregas", { id: f + "|" + toma + "|" + i.id, fecha: f, toma, internoId: i.id, nombre: i.nombre, estado, motivo, medicacion: i.meds[toma], usuario: store.usuario().nombre, hora: new Date().toTimeString().slice(0, 5) },
       { accion: estado === "dada" ? "Medicación dada" : "No tomó medicación", detalle: toma + ": " + i.nombre + (motivo ? " (" + motivo + ")" : ""), internoId: i.id });
     toast((estado === "dada" ? "✓ Dada a " : "✗ No la tomó: ") + nombreCorto(i.nombre), () => desmarcar(e));
   }
-  function desmarcar(e) { store.borrar("entregas", e.id, { accion: "Deshizo marca de medicación", detalle: e.toma + ": " + e.nombre, internoId: e.internoId }); }
+  function desmarcar(e, deFila) {
+    if (deFila && ultimo.id === e.internoId && Date.now() - ultimo.t < 1200) return;   // doble toque: no deshace lo que se acaba de marcar
+    store.borrar("entregas", e.id, { accion: "Deshizo marca de medicación", detalle: e.toma + ": " + e.nombre, internoId: e.internoId }); }
   function noTomo(i) {
     const f2 = h("form", { onsubmit: ev => { ev.preventDefault(); p.cerrar(); marcar(i, "no", f2.elements.motivo.value.trim()); } },
       h("div", { class: "chips" }, ["No quiso", "Estaba durmiendo", "No estaba", "Se terminó la medicación"].map(t => h("button", { type: "button", class: "chip", onclick: () => { f2.elements.motivo.value = t; } }, t))),

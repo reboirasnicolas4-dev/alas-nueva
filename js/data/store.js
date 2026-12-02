@@ -37,7 +37,7 @@ export function iniciarNube(modNube) {
     for (const c of cols) {
       cortes.push(nube.escuchar(c, docs => {
         if (c === "ajustes") db.ajustes = Object.assign({}, DEFAULT_REGLAS, docs.find(d => d.id === "reglas") || {});
-        else db[c] = docs;
+        else { docs.forEach(d => base.set(d, JSON.stringify(d))); db[c] = docs; }
         cargadas.add(c); if (cargadas.size === cols.length) res();
         avisar();
       }, e => { cargadas.add(c); if (cargadas.size === cols.length) res(); alError(e); }));
@@ -61,7 +61,26 @@ let usuarioActual = null;
 export const usuario = () => usuarioActual;
 export const setUsuario = u => { usuarioActual = u; };
 
-const enviar = (p) => { if (modo === "nube") p().catch(alError); };
+/* Cambios que todavía no llegaron a la base (sin señal quedan esperando y se mandan solos) */
+let pendientes = 0; const oyPend = new Set();
+export const alPendientes = f => { oyPend.add(f); f(pendientes); return () => oyPend.delete(f); };
+const avisarPend = () => oyPend.forEach(f => { try { f(pendientes); } catch (e) {} });
+const enviar = (p) => { if (modo !== "nube") return; pendientes++; avisarPend();
+  p().catch(alError).finally(() => { pendientes--; avisarPend(); }); };
+export const hayPendientes = () => pendientes > 0;
+/* Si otra persona cambió el mismo registro mientras yo lo tenía abierto, no piso lo suyo:
+   guardo solo lo que yo cambié, encima de la versión más nueva. */
+const base = new WeakMap();
+function sinPisar(col, obj) {
+  if (modo !== "nube" || !obj.id || !base.has(obj)) return obj;
+  const cur = (db[col] || []).find(x => x.id === obj.id);
+  if (!cur || cur === obj) return obj;
+  const viejo = JSON.parse(base.get(obj)), nuevo = Object.assign({}, cur);
+  new Set([...Object.keys(obj), ...Object.keys(viejo)]).forEach(k => {
+    if (JSON.stringify(obj[k]) !== JSON.stringify(viejo[k])) { if (k in obj) nuevo[k] = obj[k]; else delete nuevo[k]; } });
+  Object.keys(obj).forEach(k => delete obj[k]); Object.assign(obj, nuevo);
+  return obj;
+}
 
 function anotar(accion, internoId, detalle) {
   const r = { id: nuevoId("r"), fecha: new Date().toISOString(), usuario: usuarioActual?.nombre || "?", email: usuarioActual?.email || "", accion, internoId: internoId || "", detalle: detalle || "" };
@@ -74,10 +93,12 @@ function anotar(accion, internoId, detalle) {
 export function guardar(col, obj, { accion, detalle, internoId } = {}) {
   db[col] = db[col] || [];
   if (!obj.id) obj.id = nuevoId(col.slice(0, 1));
+  sinPisar(col, obj);
   const i = db[col].findIndex(x => x.id === obj.id);
   if (i >= 0) db[col][i] = obj; else db[col].push(obj);
   enviar(() => nube.escribir(col, obj));
   if (accion) anotar(accion, internoId ?? (col === "internos" ? obj.id : ""), detalle);
+  if (modo === "nube") base.set(obj, JSON.stringify(obj));
   grabar(); avisar();
   return obj;
 }

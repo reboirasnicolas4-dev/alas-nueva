@@ -11,7 +11,7 @@ import { vistaBitacora } from "./modules/bitacora.js";
 import { proteger } from "./bloqueo.js";
 import { celularPrimero, esCelular } from "./movil.js";
 
-export const VERSION = "1.0.7";
+export const VERSION = "1.0.8";
 
 // Módulos de la app. Los que tienen "pronto" se construyen en las próximas etapas.
 const MODULOS = [
@@ -43,6 +43,7 @@ function pintar() {
   if (m.pronto) cont.append(h("div", { class: "card vacio" }, h("div", { style: { fontSize: "40px" } }, m.ic), h("h2", null, m.nom),
     h("p", null, "Este módulo se está construyendo en la próxima etapa. Va a tener todo lo que tiene hoy la app de " + m.nom + ", y más.")));
   else m.vista(cont, { sub, ir });
+  try { diaPintado = new Date().toDateString(); } catch (e) {}
   if (mismo) { window.scrollTo(0, y); requestAnimationFrame(() => { cont.style.minHeight = ""; }); }
 }
 
@@ -172,11 +173,14 @@ function armar() {
     h("header", { class: "top" },
       h("img", { src: "img/logo-256.png", alt: "" }),
       h("div", { class: "tit" }, h("b", null, "Alas de Libertad"), h("span", { id: "subtit" }, "")),
+      h("span", { id: "pend", class: "tag hidden", style: { background: "var(--warn)", color: "var(--warnx)", borderColor: "var(--warn)" } }),
       h("span", { class: "tag", title: u.nombre }, u.rol)),
     h("nav", { class: "tabs" }, h("div", { class: "in" }, MODULOS.map(m =>
       h("button", { "data-id": m.id, class: m.extra ? "extra" : null, onclick: () => ir(m.id) }, h("span", { class: "ic", "aria-hidden": "true" }, m.ic), h("span", null, m.nom))))),
     h("main"));
   celularPrimero($("main"));
+  store.alPendientes(n => { const p = $("#pend"); if (!p) return; p.classList.toggle("hidden", !n);
+    p.textContent = navigator.onLine ? "⏳ Guardando " + n + "…" : "📵 Sin señal · " + n + (n === 1 ? " cambio espera" : " cambios esperan"); });
   const [a, s] = (location.hash.slice(1) || "hoy").split("/");
   actual = MODULOS.some(m => m.id === a) ? a : "hoy"; sub = s || "";
   pintar();
@@ -217,5 +221,20 @@ async function arrancar() {
   });
 }
 export const repintar = () => pintar();
+/* Si la app quedó abierta de un día para otro, se pone al día sola (antes marcaba con la fecha de ayer).
+   Y si hay una versión nueva publicada, se recarga sola al volver a la app (sin cortar nada que se esté escribiendo). */
+let diaPintado = new Date().toDateString();
+const ocupado = () => document.querySelector("dialog[open]") || store.hayPendientes() || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "");
+async function ponerseAlDia(revisarVersion) {
+  if (!store.usuario() || !$("main") || ocupado()) return;
+  if (new Date().toDateString() !== diaPintado) { diaPintado = new Date().toDateString(); pintar(); }
+  if (!revisarVersion || !navigator.onLine) return;
+  try { const t = await (await fetch("index.html?nv=" + Date.now(), { cache: "no-store" })).text(), v = (t.match(/app\.js\?v=([\w.]+)/) || [])[1];
+    if (v && v !== VERSION && !ocupado()) location.reload(); } catch (e) {}
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") ponerseAlDia(true); });
+setInterval(() => ponerseAlDia(false), 60e3);
+setInterval(() => { if (document.visibilityState === "visible") ponerseAlDia(true); }, 15 * 60e3);
+
 matchMedia("(max-width: 899px)").addEventListener("change", () => { if (store.usuario() && $("main")) pintar(); });
 arrancar();
