@@ -31,3 +31,4 @@ js/pdf.js
 js/ui.js
 manifest.webmanifest
 sw.js
+maqueta/index.html

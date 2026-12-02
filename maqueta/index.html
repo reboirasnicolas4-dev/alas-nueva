@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maqueta Alas Nueva celular</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Hanken+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: herramienta de trabajo de la comunidad, cálida y clara, una mano, pulgar.
+   IDEA: la app de siempre (marrón y naranja) rearmada para el celular primero.
+   PICTURE: el teléfono mismo; en la compu se ve dentro de un marco de celular.
+   COLOUR and TYPE: marrón oscuro, naranja Alas, crema; Fraunces títulos, Hanken texto.
+   LAYOUT: barra superior mínima, buscador fijo, lista, botón ＋ y barra de 5 abajo. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f1e7,#16120e);--card:light-dark(#fffdf8,#211b15);--card2:light-dark(#f1ead9,#2a231b);
+--ink:light-dark(#2a2118,#f0e8da);--mut:light-dark(#6b6157,#b3a99b);--line:light-dark(#ddd5c4,#3a3027);
+--acc:#f7a823;--accx:#281a08;--warn:light-dark(#8a6a00,#e8c53a);--bad:light-dark(#a8332a,#ff8a7e);--ok:light-dark(#2f7d32,#8fd18a);
+--out:light-dark(#e4dccb,#0b0907)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--out);color:var(--ink);font:16px/1.45 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;margin:0;letter-spacing:-.01em}
+button{font:inherit;color:inherit;cursor:pointer}
+.aviso{max-width:420px;margin:14px auto 0;padding:0 16px;font-size:13px;color:var(--mut);text-align:center}
+.tel{position:relative;width:100%;max-width:400px;height:min(860px,calc(100dvh - 60px));margin:10px auto 20px;background:var(--bg);border-radius:34px;border:8px solid #000;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+@media(max-width:520px){.tel{max-width:none;height:calc(100dvh - 44px);margin:6px 0 0;border:0;border-radius:0;box-shadow:none}.aviso{margin-top:8px}}
+.top{display:flex;align-items:center;gap:10px;padding:12px 14px 8px;background:var(--bg)}
+.top .logo{width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 40% 40%,#ffb63a,#c45c0e);flex:none;display:grid;place-items:center}
+.top h1{font-size:24px;flex:1}
+.ico{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card2);display:grid;place-items:center;font-size:20px;flex:none}
+.pri{background:var(--acc);color:var(--accx);border:0;border-radius:999px;padding:0 16px;height:44px;font-weight:700;flex:none}
+.scroll{flex:1;overflow-y:auto;padding:0 14px 96px;overscroll-behavior:contain}
+.busca{position:sticky;top:0;z-index:3;background:var(--bg);padding:6px 0 10px}
+.busca input{width:100%;height:46px;border-radius:999px;border:1px solid var(--line);background:var(--card2);padding:0 16px 0 42px;font:16px "Hanken Grotesk",sans-serif;color:var(--ink);outline:0}
+.busca input:focus{border-color:var(--acc)}
+.busca svg{position:absolute;left:15px;top:20px;width:18px;height:18px;stroke:var(--mut);fill:none;stroke-width:2.2}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px}
+.chip{flex:none;height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:14px}
+.chip.on{background:var(--acc);color:var(--accx);border-color:var(--acc)}
+.sec{font-size:13px;font-weight:700;color:var(--mut);margin:14px 2px 6px}
+.fila{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-bottom:8px;min-height:62px}
+.av{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#2a2118;flex:none;font-size:15px}
+.fila b{display:block;font-size:16px}.fila small{color:var(--mut);font-size:13px}
+.fila .der{margin-left:auto;text-align:right;flex:none}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--card2);color:var(--mut)}
+.tag.a{background:var(--acc);color:var(--accx)}.tag.w{color:var(--warn);border:1px solid currentColor;background:none}
+.alerta{border-left:4px solid var(--acc)}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 6px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}
+.kpi b{display:block;font:700 26px Fraunces,serif}.kpi span{font-size:12px;color:var(--mut)}
+.cuarto{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:8px;overflow:hidden}
+.cuarto>button{width:100%;display:flex;align-items:center;gap:10px;background:none;border:0;padding:14px;text-align:left;min-height:56px}
+.cuarto>button h3{font-size:17px;flex:1}.cuarto .gente{padding:0 10px 6px;display:none}.cuarto.ab .gente{display:block}
+.cuarto .gente .fila{background:var(--card2);min-height:52px}
+.fab{position:absolute;right:16px;bottom:84px;z-index:5;height:56px;border-radius:999px;border:0;background:var(--acc);color:var(--accx);font-weight:700;padding:0 20px;box-shadow:0 8px 20px rgba(0,0,0,.35);font-size:16px}
+nav{position:absolute;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding:6px 4px 10px}
+nav button{background:none;border:0;display:grid;justify-items:center;gap:2px;font-size:12px;color:var(--mut);padding:4px 0;min-height:52px}
+nav svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+nav button.on{color:var(--acc);font-weight:700}
+nav button.on svg{background:color-mix(in srgb,var(--acc) 20%,transparent);border-radius:999px;width:48px;padding:0 12px}
+.velo{position:absolute;inset:0;z-index:9;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .2s}
+.velo.on{opacity:1;pointer-events:auto}
+.hoja{position:absolute;left:0;right:0;bottom:0;z-index:10;background:var(--card);border-radius:22px 22px 0 0;max-height:88%;display:flex;flex-direction:column;transform:translateY(105%);transition:transform .25s ease}
+.hoja.on{transform:none}.hoja.full{max-height:100%;height:100%;border-radius:0}
+.hoja .tira{width:40px;height:5px;border-radius:9px;background:var(--line);margin:8px auto 4px;flex:none}
+.hoja .cab{display:flex;align-items:center;gap:10px;padding:6px 16px 10px}
+.hoja .cab h2{flex:1;font-size:20px}
+.hoja .cuerpo{overflow-y:auto;padding:0 16px 16px}
+.hoja .pie{padding:10px 16px 16px;border-top:1px solid var(--line);display:flex;gap:10px;background:var(--card)}
+.hoja .pie button{flex:1;height:52px;border-radius:14px;font-weight:700;font-size:16px}
+.opc{display:flex;align-items:center;gap:14px;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:0 4px;min-height:56px;text-align:left;font-size:16px}
+.opc:last-child{border-bottom:0}.opc i{font-style:normal;width:26px;text-align:center;font-size:20px}
+.opc.peligro{color:var(--bad)}
+label.campo{display:block;margin:12px 0 4px;font-size:14px;font-weight:600;color:var(--mut)}
+.inp{width:100%;height:50px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 14px;font:16px "Hanken Grotesk",sans-serif;color:var(--ink)}
+textarea.inp{height:90px;padding-top:12px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.seg button{height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-weight:600}
+.seg button.on{background:var(--acc);color:var(--accx);border-color:var(--acc)}
+.dato{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.dato span{color:var(--mut)}
+.toast{position:absolute;left:50%;bottom:150px;z-index:12;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:999px;font-weight:600;font-size:14px;opacity:0;transition:.2s;white-space:nowrap}
+.toast.on{opacity:1;transform:translateX(-50%)}
+.mas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.mas button{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 12px;text-align:left;min-height:88px}
+.mas button b{display:block;font-size:16px;margin-top:6px}.mas button small{color:var(--mut);font-size:13px}
+.mas button i{font-style:normal;font-size:24px}
+.nota{font-size:13px;color:var(--mut);margin:14px 2px}
+@media(prefers-reduced-motion:reduce){.hoja,.velo,.toast{transition:none}}
+</style>
+</head>
+<body>
+<p class="aviso">Maqueta para probar en el celular. Los nombres son de ejemplo y nada se guarda.</p>
+<div class="tel" id="tel">
+  <div class="top"><div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="#281a08"><path d="M3 15c5-1 8-4 9-11 1 7 4 10 9 11-4 1-7 3-9 6-2-3-5-5-9-6z"/></svg></div><h1 id="titulo">Hoy</h1><span id="acc"></span><button class="ico" id="btnmas" aria-label="Más opciones">⋯</button></div>
+  <div class="scroll" id="pant"></div>
+  <button class="fab" id="fab"></button>
+  <nav id="nav"></nav>
+  <div class="velo" id="velo"></div>
+  <div class="hoja" id="hoja"><div class="tira"></div><div class="cab"><h2 id="hT"></h2><button class="ico" id="hX" aria-label="Cerrar">✕</button></div><div class="cuerpo" id="hC"></div><div class="pie" id="hP"></div></div>
+  <div class="toast" id="toast"></div>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const col=["#f2a3a3","#c9a8f5","#8fb6ff","#9fdc95","#7fd6c8","#f7c97a","#f5a9d0"];
+const P=[["Martín Acosta",8,"Privado","Cuarto 1","Panadería"],["Diego Silva",7,"MIDES","Tropilla","Cocina"],["Lucas Pereira",7,"Privado","Cuarto 2",""],["Javier Núñez",6,"MIDES","Cuarto 4",""],["Bruno Cabrera",5,"Privado","Tropilla","Huerta"],["Rodrigo Méndez",4,"MIDES","Cuarto 0",""],["Pablo Ferreira",3,"Privado","Cuarto 1",""],["Andrés Suárez",2,"MIDES","Cuarto 2",""],["Matías Olivera",1,"Privado","Cuarto 4",""],["Gonzalo Ríos",0,"Privado","",""]].map((p,i)=>({n:p[0],m:p[1],t:p[2],c:p[3],s:p[4],ini:p[0].split(" ").map(w=>w[0]).join(""),col:col[i%7],sal:i===0||i===3}));
+const I={hoy:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>',int:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.5-6s6 2 6.5 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c3 0 5 2 5.5 5"/>',med:'<rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-35 12 12)"/><path d="M9 7l6 9"/>',cua:'<path d="M3 18V8M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="2"/>',mas:'<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>'};
+const TABS=[["hoy","Hoy"],["int","Internos"],["med","Medicación"],["cua","Cuartos"],["mas","Más"]];
+let tab="hoy",q="",sub="cuartos",abiertos=new Set(["Cuarto 1"]);
+const lupa='<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>';
+const fila=(p,der,extra="")=>`<button class="fila ${extra}" data-p="${esc(p.n)}"><span class="av" style="background:${p.col}">${esc(p.ini)}</span><span><b>${esc(p.n)}</b><small>${der}</small></span>${p.sal?'<span class="der"><span class="tag w">de salida</span></span>':""}</button>`;
+const filtrar=l=>l.filter(p=>!q||p.n.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").split(" ").some(w=>w.startsWith(q)));
+const busca=ph=>`<div class="busca">${lupa}<input id="q" type="search" placeholder="${ph}" value="${esc(q)}" autocomplete="off"></div>`;
+const meses=m=>m===1?"1 mes":m+" meses";
+const V={
+ hoy:{t:"Hoy",fab:"＋ Anotar",h:()=>`<div class="kpis"><div class="kpi"><b>10</b><span>en la casa</span></div><div class="kpi"><b>2</b><span>de salida</span></div><div class="kpi"><b>1</b><span>sin cama</span></div></div>
+  <div class="sec">Para atender</div>
+  <button class="fila alerta" data-a="cama"><span class="av" style="background:#f7c97a">🛏</span><span><b>Gonzalo Ríos sin cama</b><small>Entró hoy · tocá para ubicarlo</small></span></button>
+  <button class="fila alerta" data-a="med"><span class="av" style="background:#f2a3a3">💊</span><span><b>Sin stock: Sertralina</b><small>Javier Núñez · pedir a la familia</small></span></button>
+  <div class="sec">Médicos esta semana</div>
+  <button class="fila" data-a="turno"><span class="av" style="background:#8fb6ff">🩺</span><span><b>Lucas Pereira · Psiquiatra</b><small>Jueves 10:30 · Policlínica</small></span></button>
+  <div class="sec">Mensualidad y MIDES</div>
+  <button class="fila" data-a="pago"><span class="av" style="background:#9fdc95">$</span><span><b>Martín Acosta paga hoy</b><small>Privado · día 1 de cada mes</small></span></button>`},
+ int:{t:"Internos",fab:"＋ Interno nuevo",h:()=>busca("Buscar por nombre o apellido")+`<div class="chips"><button class="chip on">Todos 10</button><button class="chip">Privados 5</button><button class="chip">MIDES 5</button><button class="chip">De salida 2</button><button class="chip">Destallo</button></div><div id="lista"></div>`,l:()=>filtrar(P).map(p=>fila(p,meses(p.m)+" · "+p.t)).join("")||'<p class="nota">Nadie con ese nombre.</p>'},
+ med:{t:"Medicación",fab:"✔ Entregar",h:()=>busca("Buscar a quién darle")+`<div class="chips"><button class="chip on">Desayuno</button><button class="chip">Almuerzo</button><button class="chip">Merienda</button><button class="chip">Cena</button></div><div id="lista"></div>`,l:()=>filtrar(P.slice(0,6)).map((p,i)=>fila(p,["Sertralina 50 mg","Quetiapina 25 mg","Clonazepam 0,5 mg","Sertralina 50 mg · sin stock","Ácido valproico 500 mg","Quetiapina 25 mg"][i]+(i<2?" · ✓ dada":""))).join("")},
+ cua:{t:"Cuartos",fab:"🔀 Rotar",h:()=>`<div class="chips"><button class="chip ${sub==="cuartos"?"on":""}" data-sub="cuartos">Cuartos</button><button class="chip ${sub==="sectores"?"on":""}" data-sub="sectores">Sectores</button></div>`+busca("Buscar quién duerme dónde")+'<div id="lista"></div>',l:()=>(sub==="cuartos"?
+   ["Tropilla","Cuarto 0","Cuarto 1","Cuarto 2","Cuarto 3","Cuarto 4"].map(c=>{const g=filtrar(P.filter(p=>p.c===c));if(q&&!g.length)return"";const cap=c==="Tropilla"?12:c==="Cuarto 4"?6:4;return`<div class="cuarto ${abiertos.has(c)||q?"ab":""}"><button data-c="${c}"><h3>${c}</h3><span class="tag ${g.length>=cap?"a":""}">${P.filter(p=>p.c===c).length} / ${cap}</span><span>${abiertos.has(c)||q?"▴":"▾"}</span></button><div class="gente">${g.map(p=>fila(p,meses(p.m))).join("")||'<p class="nota">Vacío</p>'}</div></div>`}).join("")
+   :["Panadería","Cocina","Huerta"].map(s=>`<div class="sec">${s}</div>`+filtrar(P.filter(p=>p.s===s)).map(p=>fila(p,"Duerme en Tropilla")).join("")).join(""))},
+ mas:{t:"Más",fab:"",h:()=>`<div class="mas">${[["🩺","Médicos","Turnos y viáticos"],["🥫","Despensa","Pedido del sábado"],["📖","Bitácora","Cómo le va a cada uno"],["💵","Mensualidad","Privados y MIDES"],["📝","Ficha de ingreso","La oficial, igual que siempre"],["🚪","Egresos","Con motivo"],["🗑","Papelera","Lo borrado por error"],["⚙️","Ajustes","Usuarios y tema"]].map(x=>`<button data-m="${x[1]}"><i>${x[0]}</i><b>${x[1]}</b><small>${x[2]}</small></button>`).join("")}</div><p class="nota">Las secciones que menos se usan viven acá, para que abajo entren las 5 principales sin cortarse.</p>`}
+};
+const MENU={hoy:[["🔄","Actualizar"],["📄","Resumen del día en PDF"]],int:[["📄","Lista de internos en PDF"],["🕘","Historial"],["🚪","Ver egresados"]],med:[["📄","Medicación del día en PDF"],["📦","Stock"],["🕘","Cambios de medicación"]],cua:[["🧹","Vaciar cuartos"],["🗑","Borrar todos los sectores"],["↶","Deshacer"],["🕘","Historial"],["📄","Cuartos en PDF"]],mas:[["📤","Compartir la app"],["❓","Ayuda"]]};
+const hoja=(t,c,p,full)=>{$("hT").textContent=t;$("hC").innerHTML=c;$("hP").innerHTML=p||"";$("hP").style.display=p?"flex":"none";$("hoja").classList.toggle("full",!!full);$("hoja").classList.add("on");$("velo").classList.add("on")};
+const cerrar=()=>{$("hoja").classList.remove("on");$("velo").classList.remove("on")};
+const toast=m=>{const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove("on"),1800)};
+const lista=()=>{const v=V[tab],L=$("lista");if(L&&v.l)L.innerHTML=v.l()||'<p class="nota">Nadie con ese nombre.</p>'};
+const pinta=()=>{const v=V[tab];$("titulo").textContent=v.t;$("pant").innerHTML=v.h();lista();$("fab").textContent=v.fab;$("fab").style.display=v.fab?"":"none";
+ $("nav").innerHTML=TABS.map(([k,n])=>`<button class="${k===tab?"on":""}" data-t="${k}"><svg viewBox="0 0 24 24">${I[k]}</svg>${n}</button>`).join("");
+};
+const ficha=n=>{const p=P.find(x=>x.n===n);hoja(p.n,`<div class="dato"><span>En la casa</span><b>${meses(p.m)}</b></div><div class="dato"><span>Tipo</span><b>${p.t}</b></div><div class="dato"><span>Duerme en</span><b>${p.c||"Sin cama"}</b></div>${p.s?`<div class="dato"><span>Sector</span><b>${p.s}</b></div>`:""}<div class="sec">Acciones</div>${[["🛏","Cambiar de cuarto"],["🚶","Anotar salida"],["💊","Ver medicación"],["🩺","Nuevo turno médico"],["📖","Anotar en bitácora"],["🚪","Dar de egreso"]].map(o=>`<button class="opc" data-o="${o[1]}"><i>${o[0]}</i>${o[1]}</button>`).join("")}`)};
+const salida=()=>hoja("Anotar salida",`<label class="campo">¿Quién sale?</label><input class="inp" value="Martín Acosta"><label class="campo">Días</label><div class="seg"><button>1</button><button class="on">2</button><button>4</button></div><label class="campo">Sale</label><input class="inp" type="date" value="2026-12-04"><label class="campo">Hora</label><input class="inp" type="time" value="09:00"><label class="campo">Contención (opcional)</label><input class="inp" placeholder="Otro interno que lo acompaña"><label class="campo">Nota</label><textarea class="inp" placeholder="Algo para el equipo"></textarea>`,`<button style="background:var(--card2);border:1px solid var(--line)" data-x>Cancelar</button><button style="background:var(--acc);color:var(--accx);border:0" data-g>Guardar</button>`,true);
+const nuevo=()=>hoja("Interno nuevo",`<p class="nota" style="margin-top:0">Se abre la ficha de ingreso oficial, con los mismos campos y en el mismo orden. Al guardarla queda creado el interno.</p><label class="campo">Nombre y apellido</label><input class="inp" placeholder="Ej.: Juan Pérez"><label class="campo">Cédula</label><input class="inp" inputmode="numeric" placeholder="1.234.567-8"><label class="campo">Fecha de ingreso</label><input class="inp" type="date" value="2026-12-01"><label class="campo">Tipo</label><div class="seg"><button class="on">Privado</button><button>MIDES</button><button>Otro</button></div><p class="nota">… sigue la ficha completa.</p>`,`<button style="background:var(--card2);border:1px solid var(--line)" data-x>Cancelar</button><button style="background:var(--acc);color:var(--accx);border:0" data-g>Guardar ficha</button>`,true);
+const FAB={hoy:()=>hoja("Anotar",["🚶 Salida","🩺 Turno médico","📖 Nota de bitácora","💊 Cambio de medicación"].map(o=>`<button class="opc" data-o="${o.slice(2)}"><i>${o.slice(0,2)}</i>${o.slice(2)}</button>`).join("")),int:nuevo,med:()=>toast("Entregada a los marcados ✓"),cua:()=>hoja("Así quedaría",`<p class="nota" style="margin-top:0">Rotación propuesta. Podés mezclar de nuevo antes de confirmar.</p>`+P.slice(2,8).map((p,i)=>fila(p,p.c+" → "+["Cuarto 2","Cuarto 0","Cuarto 1","Cuarto 4","Cuarto 2","Cuarto 1"][i])).join(""),`<button style="background:var(--card2);border:1px solid var(--line)" data-mz>Mezclar</button><button style="background:var(--acc);color:var(--accx);border:0" data-g>Confirmar</button>`)};
+document.addEventListener("input",e=>{if(e.target.id==="q"){q=e.target.value.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").trim();lista()}});
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b){if(e.target.id==="velo")cerrar();return}
+ if(b.dataset.t){tab=b.dataset.t;q="";cerrar();pinta();$("pant").scrollTop=0;return}
+ if(b.dataset.sub){sub=b.dataset.sub;pinta();return}
+ if(b.dataset.c){const c=b.dataset.c;abiertos.has(c)?abiertos.delete(c):abiertos.add(c);lista();return}
+ if(b.dataset.p){ficha(b.dataset.p);return}
+ if(b.dataset.a){({cama:()=>ficha("Gonzalo Ríos"),med:()=>ficha("Javier Núñez"),turno:()=>ficha("Lucas Pereira"),pago:()=>ficha("Martín Acosta")})[b.dataset.a]();return}
+ if(b.dataset.m){toast("Abre "+b.dataset.m);return}
+ if(b.dataset.o){if(/salida/i.test(b.dataset.o))salida();else{cerrar();toast(b.dataset.o)}return}
+ if(b.dataset.x!==undefined){cerrar();return}
+ if(b.dataset.g!==undefined){cerrar();toast("Guardado ✓");return}
+ if(b.dataset.mz!==undefined){toast("Mezclado de nuevo");return}
+ if(b.parentElement&&b.parentElement.classList.contains("seg")){[...b.parentElement.children].forEach(x=>x.classList.toggle("on",x===b));return}
+ if(b.classList.contains("chip")){[...b.parentElement.children].forEach(x=>x.classList.toggle("on",x===b));return}
+ if(b.id==="hX"){cerrar();return}
+ if(b.id==="fab"){FAB[tab]();return}
+ if(b.id==="btnmas"){hoja(V[tab].t+": más opciones",MENU[tab].map(o=>`<button class="opc ${/Vaciar|Borrar/.test(o[1])?"peligro":""}" data-o="${o[1]}"><i>${o[0]}</i>${o[1]}</button>`).join(""));return}
+});
+pinta();
+}
+</script>
+</body>
+</html>
