@@ -7,6 +7,8 @@ import { tomaPorHora } from "../logic/fechas.js";
 import { pendientesMensualidad } from "./mensual.js";
 import { falta } from "./medicos.js";
 import { fichaDe } from "./internos.js";
+/* Los que entraron antes de usar la app nueva tienen la ficha en papel: no se avisa que les falta. */
+const FICHAS_DESDE = "2026-12-02";
 import { lugarDe } from "../logic/cuartos.js";
 import { iso, parse } from "../logic/fechas.js";
 
@@ -50,7 +52,7 @@ export function vistaHoy(cont, { ir }) {
   Object.entries(noTomo).filter(([, n]) => n >= 2).forEach(([id, n]) => alertas.push({ ic: "💊", i: porId(id), txt: "No tomó la medicación " + n + " veces en 3 días (estando en la casa)", ir: () => ficha(porId(id), "historial") }));
   if (admin) {
     lis.filter(({ i }) => !lugarDe(store.buscar("cuartos", i.id))).forEach(({ i }) => alertas.push({ ic: "🛏", i, txt: "No tiene cama asignada", ir: () => ir("cuartos") }));
-    if (store.enModo() === "nube") lis.filter(({ i }) => !fichaDe(i)).forEach(({ i }) => alertas.push({ ic: "📋", i, txt: "No tiene ficha de ingreso guardada", ir: () => ficha(i) }));
+    if (store.enModo() === "nube") lis.filter(({ i }) => String(i.ingreso || "") >= FICHAS_DESDE && !fichaDe(i)).forEach(({ i }) => alertas.push({ ic: "📋", i, txt: "No tiene ficha de ingreso guardada", ir: () => ficha(i) }));
   }
   const turnos = store.lista("turnos").filter(t => t.estado === "pendiente" && ids.has(t.internoId) && t.fecha >= hIso && t.fecha <= iso(addD(hoy, 7))).sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora));
   const ayerSinAnotar = store.lista("turnos").filter(t => t.estado === "pendiente" && ids.has(t.internoId) && t.fecha < hIso);
