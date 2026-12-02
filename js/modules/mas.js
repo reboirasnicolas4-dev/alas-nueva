@@ -27,6 +27,8 @@ export function vistaMas(cont, { sub, ir }) {
   if (sub === "ficha") { abrirFicha(); return; }
   if (s) { cont.append(h("button", { class: "btn chico", style: { marginBottom: "12px" }, onclick: () => ir("mas") }, "‹ Más")); ({ egresados, destallo, registro, papelera, ajustes, usuarios, apariencia, mensualidad, planilla, avisos: vistaAvisos, seguridad: c => vistaSeguridad(c, store.usuario().nombre) })[s[0]](cont); return; }
   cont.append(h("h1", { style: { marginBottom: "12px" } }, "Más"),
+    h("div", { class: "atajos solo-movil" }, [["medicos", "🩺", "Médicos", "Turnos y viáticos"], ["despensa", "🥫", "Despensa", "Pedido del sábado"], ["bitacora", "📖", "Bitácora", "Cómo le va a cada uno"]].map(([id, ic, n, d]) =>
+      h("button", { onclick: () => ir(id) }, h("i", null, ic), h("b", null, n), h("small", null, d)))),
     h("div", { class: "lista" }, SECCIONES.filter(x => !x[4] || (x[4] === "dueno" ? store.esDueno() : store.puede(x[4]))).map(([id, ic, n, d]) =>
       h("button", { class: "int", onclick: () => id === "ficha" ? abrirFicha() : ir("mas", id) }, h("div", { class: "av", style: { background: "var(--card2)", color: "var(--ink)" } }, ic),
         h("div", null, h("div", { class: "nom" }, n), h("div", { class: "det" }, d)), h("span", { class: "der mut" }, "›")))),

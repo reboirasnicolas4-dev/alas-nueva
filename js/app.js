@@ -9,8 +9,9 @@ import { vistaCuartos } from "./modules/cuartos.js";
 import { vistaDespensa } from "./modules/despensa.js";
 import { vistaBitacora } from "./modules/bitacora.js";
 import { proteger } from "./bloqueo.js";
+import { celularPrimero, esCelular } from "./movil.js";
 
-export const VERSION = "0.9.5";
+export const VERSION = "1.0.0";
 
 // Módulos de la app. Los que tienen "pronto" se construyen en las próximas etapas.
 const MODULOS = [
@@ -18,9 +19,9 @@ const MODULOS = [
   { id: "internos", ic: "👥", nom: "Internos", vista: vistaInternos },
   { id: "medicacion", ic: "💊", nom: "Medicación", vista: vistaMedicacion },
   { id: "cuartos", ic: "🛏", nom: "Cuartos", vista: vistaCuartos },
-  { id: "medicos", ic: "🩺", nom: "Médicos", vista: vistaMedicos },
-  { id: "despensa", ic: "🥫", nom: "Despensa", vista: vistaDespensa },
-  { id: "bitacora", ic: "📖", nom: "Bitácora", vista: vistaBitacora },
+  { id: "medicos", extra: true, ic: "🩺", nom: "Médicos", vista: vistaMedicos },
+  { id: "despensa", extra: true, ic: "🥫", nom: "Despensa", vista: vistaDespensa },
+  { id: "bitacora", extra: true, ic: "📖", nom: "Bitácora", vista: vistaBitacora },
   { id: "mas", ic: "☰", nom: "Más", vista: vistaMas }
 ];
 
@@ -31,7 +32,7 @@ export function ir(id, s = "") { actual = id; sub = s; location.hash = id + (s ?
 
 function pintar() {
   const m = MODULOS.find(x => x.id === actual) || MODULOS[0];
-  document.querySelectorAll("nav.tabs button").forEach(b => b.classList.toggle("on", b.dataset.id === m.id));
+  document.querySelectorAll("nav.tabs button").forEach(b => b.classList.toggle("on", b.dataset.id === m.id || (b.dataset.id === "mas" && m.extra && esCelular())));
   $("#subtit").textContent = m.nom;
   const cont = main(); cont.replaceChildren();
   if (m.pronto) cont.append(h("div", { class: "card vacio" }, h("div", { style: { fontSize: "40px" } }, m.ic), h("h2", null, m.nom),
@@ -167,8 +168,9 @@ function armar() {
       h("div", { class: "tit" }, h("b", null, "Alas de Libertad"), h("span", { id: "subtit" }, "")),
       h("span", { class: "tag", title: u.nombre }, u.rol)),
     h("nav", { class: "tabs" }, h("div", { class: "in" }, MODULOS.map(m =>
-      h("button", { "data-id": m.id, onclick: () => ir(m.id) }, h("span", { class: "ic", "aria-hidden": "true" }, m.ic), h("span", null, m.nom))))),
+      h("button", { "data-id": m.id, class: m.extra ? "extra" : null, onclick: () => ir(m.id) }, h("span", { class: "ic", "aria-hidden": "true" }, m.ic), h("span", null, m.nom))))),
     h("main"));
+  celularPrimero($("main"));
   const [a, s] = (location.hash.slice(1) || "hoy").split("/");
   actual = MODULOS.some(m => m.id === a) ? a : "hoy"; sub = s || "";
   pintar();
@@ -209,4 +211,5 @@ async function arrancar() {
   });
 }
 export const repintar = () => pintar();
+matchMedia("(max-width: 899px)").addEventListener("change", () => { if (store.usuario() && $("main")) pintar(); });
 arrancar();
