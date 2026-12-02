@@ -112,7 +112,7 @@ dl.datos dt{color:var(--mut);font-size:13.5px}dl.datos dd{margin:0}
 /* Aviso abajo */
 #toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;z-index:50;display:flex;gap:12px;align-items:center;max-width:92vw}
 #toast button{background:none;border:0;color:var(--acc);font-weight:700;cursor:pointer}
-.banner{background:var(--accx);border:1px solid var(--acc);color:var(--ink);border-radius:12px;padding:8px 12px;font-size:13px;margin-bottom:12px}
+.banner{background:color-mix(in srgb,var(--acc) 16%,var(--card));border:1px solid var(--acc);color:var(--ink);border-radius:12px;padding:8px 12px;font-size:13px;margin-bottom:12px}
 
 /* Entrar */
 .login{max-width:400px;margin:8vh auto;padding:0 16px;text-align:center}

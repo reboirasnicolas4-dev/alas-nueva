@@ -19,7 +19,7 @@ export function falta(t, hoy = hoy0()) {
   if (t.viatico === "sin") f.push("💸 Pedir la plata a la familia" + (t.monto ? " ($" + t.monto + ")" : ""));
   else if (t.viatico === "pedido" && n <= 2) f.push("⏳ Confirmar que llegue la plata");
   if (n <= 3 && (!t.acompana || !t.medio)) f.push("🚐 Organizar el viaje: falta " + [!t.acompana ? "quién lo lleva" : "", !t.medio ? "cómo va" : ""].filter(Boolean).join(" y "));
-  if (n <= 1) { const fp = LLEVA.filter(x => !(t.lleva || []).includes(x)); if (fp.length) f.push("🪪 Preparar: " + fp.join(", ")); }
+  if (n <= 1) { const fp = LLEVA.filter(x => !(t.lleva || []).includes(x)); if (fp.length) f.push("📄 Preparar: " + fp.join(", ")); }
   return f;
 }
 

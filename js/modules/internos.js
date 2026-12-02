@@ -9,6 +9,8 @@ let filtro = "todos", texto = "";
 export const activos = () => store.lista("internos").filter(x => x.estado === "activo").sort(porIngreso);
 export const calc = it => calcular(it, hoy0(), store.ajustes());
 
+/* Los que entraron antes de usar la app nueva tienen la ficha en papel */
+export const FICHAS_DESDE = "2026-12-02";
 /* ---------- Ficha de ingreso enlazada al interno ---------- */
 const ced = x => String(x || "").replace(/\D/g, "");
 export function fichaDe(it) {
@@ -110,7 +112,7 @@ export function ficha(it, pest = "datos") {
       : [h("dt", null, "Estuvo"), h("dd", null, it.egreso ? span(c.ing, parse(it.egreso.fecha)) : "—")]),
       it.estado === "egresado" ? [h("dt", null, "Egreso"), h("dd", null, fd(parse(it.egreso.fecha)) + " · " + it.egreso.motivo + (it.egreso.nota ? " · " + it.egreso.nota : ""))] : null,
       ...deLaFicha()),
-    !fichaDe(it) && admin ? h("div", { class: "banner", style: { marginTop: "10px" } }, "Todavía no tiene ficha de ingreso guardada.") : null,
+    !fichaDe(it) && admin ? h("div", { class: "banner", style: { marginTop: "10px" } }, String(it.ingreso || "") >= FICHAS_DESDE ? "Todavía no tiene ficha de ingreso guardada." : "Su ficha de ingreso está en papel (entró antes de la app).") : null,
     admin && it.estado !== "activo" ? h("div", { class: "row wrap", style: { marginTop: "16px" } },
       h("button", { class: "btn", onclick: () => verFicha(it) }, "📋 Ficha de ingreso"),
       h("span", { class: "spacer" }),

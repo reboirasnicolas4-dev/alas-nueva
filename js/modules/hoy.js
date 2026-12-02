@@ -6,9 +6,7 @@ import { cuenta } from "./medicacion.js";
 import { tomaPorHora } from "../logic/fechas.js";
 import { pendientesMensualidad } from "./mensual.js";
 import { falta } from "./medicos.js";
-import { fichaDe } from "./internos.js";
-/* Los que entraron antes de usar la app nueva tienen la ficha en papel: no se avisa que les falta. */
-const FICHAS_DESDE = "2026-12-02";
+import { fichaDe, FICHAS_DESDE } from "./internos.js";
 import { lugarDe } from "../logic/cuartos.js";
 import { iso, parse } from "../logic/fechas.js";
 
