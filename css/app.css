@@ -149,7 +149,7 @@ dl.datos dt{color:var(--mut);font-size:13.5px}dl.datos dd{margin:0}
   dialog.hoja .cuerpo .row:last-child:has(>.btn.pri){position:sticky;bottom:-20px;background:var(--card);margin:12px -16px -20px;padding:12px 16px calc(16px + env(safe-area-inset-bottom));border-top:1px solid var(--line);z-index:2}
   dialog.hoja .cuerpo .row:last-child:has(>.btn.pri)>.btn{flex:1;min-height:50px;font-size:16px}
   dialog.hoja .cuerpo .row:last-child:has(>.btn.pri)>.spacer{display:none}
-  dialog.hoja .cuerpo form>.btn.pri:last-child{position:sticky;bottom:-20px;display:block;width:calc(100% + 32px);margin:14px -16px -20px;min-height:58px;border-radius:0;font-size:17px;z-index:2;box-shadow:0 -6px 16px rgba(0,0,0,.25)}
+  dialog.hoja .cuerpo form>.btn.pri:last-child{position:sticky;bottom:8px;display:block;width:100%;margin:16px 0 0;min-height:56px;border-radius:14px;font-size:17px;z-index:2;box-shadow:0 -6px 16px rgba(0,0,0,.25)}
   .atajos{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
   .atajos button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px 10px;text-align:left;cursor:pointer;min-height:96px}
   .atajos i{font-style:normal;font-size:24px}.atajos b{font-size:15px}.atajos small{font-size:12px;color:var(--mut);line-height:1.25}
