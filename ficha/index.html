@@ -645,8 +645,20 @@ async function agregarAInternos(){
   if(!r||r.ok!==true) throw new Error((r&&r.error)||"no se confirmó");
   D._interno=String(r.id||"nuevo"); return "nuevo";
 }
+/* Aviso si la cédula no parece una cédula uruguaya (no cambia la ficha: solo avisa antes de guardar) */
+function revisarCedula(v){
+  v=String(v||"").trim();
+  if(!v) return "No se puso la cédula.";
+  if(/[^\d.\-\s]/.test(v)) return "La cédula «"+v+"» tiene letras u otros signos.";
+  const d=v.replace(/\D/g,"");
+  if(d.length<7||d.length>8) return "La cédula «"+v+"» tiene "+d.length+" números (tiene que tener 7 u 8, contando el número después del guion).";
+  const n=d.padStart(8,"0"), w=[2,9,8,7,6,3,4]; let t=0; for(let i=0;i<7;i++) t+=Number(n[i])*w[i];
+  if((10-t%10)%10!==Number(n[7])) return "La cédula «"+v+"» no es válida: el número después del guion no coincide (puede haber un número mal escrito).";
+  return "";
+}
 async function guardarFicha(btn){
   if(!val("nombre")){ aviso("Falta el nombre del residente: volvé a las preguntas y completalo."); return; }
+  { const p=revisarCedula(val("cedula")); if(p && !confirm(p+"\n\n¿Guardar la ficha igual?")) { aviso(p+" Volvé a las preguntas y corregila."); return; } }
   btn.disabled=true; btn.textContent="Guardando…";
   try{
     if(!D._id) D._id="f"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
