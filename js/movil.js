@@ -29,6 +29,6 @@ function acomodar(main) {
 export function celularPrimero(main) {
   let t = null;
   const correr = () => { t = null; acomodar(main); };
-  new MutationObserver(() => { if (!t) t = setTimeout(correr, 0); }).observe(main, { childList: true });
+  new MutationObserver(() => { if (!t) { t = 1; queueMicrotask(correr); } }).observe(main, { childList: true });
   correr();
 }

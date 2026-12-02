@@ -11,7 +11,7 @@ import { vistaBitacora } from "./modules/bitacora.js";
 import { proteger } from "./bloqueo.js";
 import { celularPrimero, esCelular } from "./movil.js";
 
-export const VERSION = "1.0.3";
+export const VERSION = "1.0.4";
 
 // Módulos de la app. Los que tienen "pronto" se construyen en las próximas etapas.
 const MODULOS = [
@@ -34,10 +34,16 @@ function pintar() {
   const m = MODULOS.find(x => x.id === actual) || MODULOS[0];
   document.querySelectorAll("nav.tabs button").forEach(b => b.classList.toggle("on", b.dataset.id === m.id || (b.dataset.id === "mas" && m.extra && esCelular())));
   $("#subtit").textContent = m.nom;
-  const cont = main(); cont.replaceChildren();
+  const cont = main();
+  /* Redibujar sin parpadeo: se guarda la altura y dónde estaba la pantalla, y se vuelve al mismo lugar */
+  const y = window.scrollY, alto = cont.offsetHeight, mismo = cont.dataset.vista === m.id;
+  cont.dataset.vista = m.id;
+  if (mismo) cont.style.minHeight = alto + "px";
+  cont.replaceChildren();
   if (m.pronto) cont.append(h("div", { class: "card vacio" }, h("div", { style: { fontSize: "40px" } }, m.ic), h("h2", null, m.nom),
     h("p", null, "Este módulo se está construyendo en la próxima etapa. Va a tener todo lo que tiene hoy la app de " + m.nom + ", y más.")));
   else m.vista(cont, { sub, ir });
+  if (mismo) { window.scrollTo(0, y); requestAnimationFrame(() => { cont.style.minHeight = ""; }); }
 }
 
 function pantallaEntrar() {

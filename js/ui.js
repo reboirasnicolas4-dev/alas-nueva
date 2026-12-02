@@ -90,6 +90,6 @@ export function buscador(contenedor, estado, placeholder = "Buscar por nombre o 
   const inp = h("input", { type: "search", placeholder, value: estado.q || "", autocomplete: "off", enterkeyhint: "search", oninput: e => { estado.q = e.target.value; marcar(); aplicar(); } });
   const caja = h("div", { class: "buscar" }, inp, h("button", { class: "borrar-q", type: "button", "aria-label": "Borrar", onclick: () => { estado.q = ""; inp.value = ""; marcar(); aplicar(); inp.focus(); } }, "✕"));
   marcar();
-  setTimeout(aplicar, 0);
+  queueMicrotask(aplicar);
   return caja;
 }
