@@ -86,7 +86,7 @@ export function vistaHoy(cont, { ir }) {
       h("div", { class: "card" }, h("h3", null, "🚪 De salida ahora"),
         afuera.length ? h("ul", { class: "lim" }, afuera.map(({ i, c }) => conBotones(i, (c.afuera.cont ? "🤝 de contención con " + nombreCorto(c.afuera.de) + " · " : i.cont && i.cont.d === iso(c.afuera.d) && !(i.cont.antes && i.cont.antes <= hIso) ? "con " + nombreCorto(i.cont.nombre) + " · " : "") + "vuelve " + cuando(c.vuelveEn),
           h("button", { class: "btn chico pri", onclick: () => marcarVolvio(i) }, "✔ Ya volvió")))) : h("p", { class: "mut" }, "Nadie está de salida.")),
-      paraMarcar.length ? h("div", { class: "card", style: { borderColor: "var(--acc)" } }, h("h3", null, "🚪 Salen hoy · tocá cuando salga"),
+      paraMarcar.length ? h("div", { class: "card", style: { borderColor: "var(--acc)" } }, h("h3", null, "🚪 Salidas para marcar · tocá cuando sale"),
         h("ul", { class: "lim" }, paraMarcar.map(({ i, c }) => { const dd = days(c.pendSal.d, hoy);
           return conBotones(i, (dd === 0 ? "hoy" : "era el " + fd(c.pendSal.d).slice(0, 5)) + (i.horaSal ? " · " + i.horaSal : "") + (i.cont && i.cont.d === iso(c.pendSal.d) ? " · 🤝 " + nombreCorto(i.cont.nombre) : ""),
             h("button", { class: "btn chico pri", onclick: () => marcarSalio(i, c.pendSal) }, "✔ Ya salió"),
