@@ -17,13 +17,16 @@ function leer() { try { const t = localStorage.getItem(CLAVE); if (t) return JSO
 function grabar() { if (modo !== "prueba") return; memoria = db; try { localStorage.setItem(CLAVE, JSON.stringify(db)); } catch (e) {} }
 const vacio = () => { const o = {}; COLECCIONES.forEach(c => o[c] = []); o.ajustes = Object.assign({}, DEFAULT_REGLAS); return o; };
 
-export function iniciarPrueba() {
-  modo = "prueba"; db = leer();
-  if (!db || db.version !== 3) { db = datosDePrueba(); db.version = 3; grabar(); }
+function normalizar() {
   for (const c of COLECCIONES) if (c !== "ajustes") db[c] = db[c] || [];
   db.ajustes = Object.assign({}, DEFAULT_REGLAS, Array.isArray(db.ajustes) ? {} : db.ajustes || {});
   fotoBase();
-  try { window.addEventListener("storage", e => { if (e.key === CLAVE && modo === "prueba") { db = leer(); fotoBase(); avisar(); } }); } catch (e) {}
+}
+export function iniciarPrueba() {
+  modo = "prueba"; db = leer();
+  if (!db || db.version !== 3) { db = datosDePrueba(); db.version = 3; grabar(); }
+  normalizar();
+  try { window.addEventListener("storage", e => { if (e.key === CLAVE && modo === "prueba") { db = leer(); normalizar(); avisar(); } }); } catch (e) {}
 }
 
 /** Modo nube: se llama después de entrar con un usuario aprobado */
@@ -48,7 +51,7 @@ export function iniciarNube(modNube) {
 }
 export function cortarNube() { cortes.forEach(f => f()); cortes = []; }
 
-export function reiniciarPrueba() { if (modo !== "prueba") return; db = datosDePrueba(); db.version = 3; grabar(); avisar(); }
+export function reiniciarPrueba() { if (modo !== "prueba") return; db = datosDePrueba(); db.version = 3; normalizar(); grabar(); avisar(); }
 
 const avisar = () => oyentes.forEach(f => { try { f(); } catch (e) { console.error(e); } });
 export const alCambiar = f => (oyentes.add(f), () => oyentes.delete(f));
