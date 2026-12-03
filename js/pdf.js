@@ -16,29 +16,31 @@ function cargarJsPDF() {
 let logo = null;
 async function logoData() {
   if (logo !== null) return logo;
-  try {   // logo chico en JPG con fondo blanco: el PDF queda liviano para mandar por WhatsApp
-    const img = new Image(); img.src = "img/logo-256.png"; await img.decode();
-    const c = document.createElement("canvas"); c.width = c.height = 160;
-    const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, 160, 160); x.drawImage(img, 0, 0, 160, 160);
-    logo = c.toDataURL("image/jpeg", 0.85);
+  try {   // el logo original de la comunidad (el de las planillas), en JPG liviano
+    const img = new Image(); img.src = "img/logo-original.jpg"; await img.decode();
+    const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    c.getContext("2d").drawImage(img, 0, 0); logo = { data: c.toDataURL("image/jpeg", 0.85), w: img.naturalWidth, h: img.naturalHeight };
   } catch (e) { logo = ""; }
   return logo;
 }
 
 const MARRON = [92, 58, 22], NARANJA = [242, 140, 30];
-/** Encabezado de Alas (logo, nombre, título y fecha). Devuelve la altura usada (mm). */
+/** Encabezado de Alas, igual que las planillas de la comunidad: logo original, nombre, título y fecha.
+ *  Devuelve la altura usada (mm). */
 export async function encabezado(doc, titulo, subtitulo) {
   const W = doc.internal.pageSize.getWidth(), lg = await logoData();
-  if (lg) doc.addImage(lg, "JPEG", 12, 9, 18, 18);
-  doc.setTextColor(...MARRON); doc.setFont("times", "bold"); doc.setFontSize(15);
-  doc.text("Comunidad Terapéutica “Alas de Libertad”", 34, 16);
-  doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.text("SAN JOSÉ, URUGUAY", 34, 21.5, { charSpace: 0.6 });
-  doc.setDrawColor(...MARRON); doc.setLineWidth(0.3); doc.line(12, 29, W - 12, 29);
-  doc.setDrawColor(...NARANJA); doc.setLineWidth(1.1); doc.line(12, 30.6, W - 12, 30.6);
-  doc.setTextColor(20); doc.setFont("helvetica", "bold"); doc.setFontSize(13); doc.text(titulo, W / 2, 39, { align: "center" });
-  if (subtitulo) { doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(90); doc.text(subtitulo, W / 2, 44, { align: "center" }); }
+  const alto = 19, ancho = lg ? alto * lg.w / lg.h : 0, x0 = 12 + (lg ? ancho + 5 : 0);
+  if (lg) { doc.addImage(lg.data, "JPEG", 12, 8, ancho, alto); doc.setDrawColor(60); doc.setLineWidth(0.2); doc.rect(12, 8, ancho, alto); }
+  doc.setTextColor(...MARRON); doc.setFont("times", "bold"); doc.setFontSize(14);
+  doc.text("Comunidad Terapéutica en Adicciones", x0, 14.5);
+  doc.text("“Alas de Libertad”", x0, 20.5);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(120); doc.text("SAN JOSÉ, URUGUAY", x0, 25.5, { charSpace: 0.9 });
+  doc.setDrawColor(...MARRON); doc.setLineWidth(0.3); doc.line(12, 30, W - 12, 30);
+  doc.setDrawColor(...NARANJA); doc.setLineWidth(1.1); doc.line(12, 31.6, W - 12, 31.6);
+  doc.setTextColor(20); doc.setFont("helvetica", "bold"); doc.setFontSize(13); doc.text(titulo, W / 2, 40, { align: "center" });
+  if (subtitulo) { doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(90); doc.text(subtitulo, W / 2, 45, { align: "center" }); }
   doc.setTextColor(20);
-  return subtitulo ? 48 : 43;
+  return subtitulo ? 49 : 44;
 }
 
 /** Arma el PDF con dibujar(doc, jsPDF) y muestra Compartir / Descargar. */

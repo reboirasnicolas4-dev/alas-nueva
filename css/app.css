@@ -161,4 +161,8 @@ dl.datos dt{color:var(--mut);font-size:13.5px}dl.datos dd{margin:0}
 /* Impresión */
 @media print{header.top,nav.tabs,#toast,.no-print{display:none!important}body{background:#fff;color:#000}.card{border:0}}
 
+.cab-alas{display:flex;align-items:center;gap:12px;padding-bottom:6px;margin:6px 0 4px;border-bottom:4px double #c87a1e}
+.cab-alas img{height:56px;width:auto;border:1px solid #444}.cab-alas div{display:flex;flex-direction:column;line-height:1.2}
+.cab-alas b{font-family:Georgia,"Times New Roman",serif;color:#5c3a16;font-size:15px}.cab-alas span{font-size:10px;letter-spacing:.2em;color:#888;margin-top:2px}
+@media print{.cab-alas b{color:#5c3a16}}
 .print-cab h1{font-size:18px;margin:8px 0 2px}

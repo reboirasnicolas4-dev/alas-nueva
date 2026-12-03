@@ -8,6 +8,7 @@ img/icon-alas-512.png
 img/icon-v2-192.png
 img/icon-v2-512.png
 img/logo-256.png
+img/logo-original.jpg
 index.html
 js/app.js
 js/avisos.js

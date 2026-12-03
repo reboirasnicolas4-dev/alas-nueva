@@ -93,6 +93,8 @@ export function planilla(cont) {
       h("button", { class: "btn pri", onclick: () => window.print() }, "🖨️ Imprimir")),
     h("style", null, `.planilla{border-collapse:collapse;font-size:11px;width:100%}.planilla th,.planilla td{border:1px solid var(--line);padding:2px 3px;text-align:center}.planilla td:first-child,.planilla .medc{text-align:left}.planilla .medc{max-width:160px;white-space:pre-wrap}
       @media print{@page{size:A4 landscape;margin:8mm}.planilla{font-size:8px}.planilla th,.planilla td{border-color:#555}main{padding:0}}`),
+    h("div", { class: "cab-alas" }, h("img", { src: "img/logo-original.jpg", alt: "Alas de Libertad" }),
+      h("div", null, h("b", null, "Comunidad Terapéutica en Adicciones"), h("b", null, "“Alas de Libertad”"), h("span", null, "SAN JOSÉ, URUGUAY"))),
     h("div", { class: "print-cab" }, h("h1", null, "Planilla de suministros · " + nombreMes(m)), h("p", { class: "small mut" }, "✓ dada · ✗ no la tomó · S de salida · — no estaba en la casa")),
     h("div", { style: { overflowX: "auto" } }, filas.length ? tabla : h("p", { class: "mut" }, "Nadie tiene medicación cargada ese mes.")));
 }
