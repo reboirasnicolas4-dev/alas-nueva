@@ -110,8 +110,12 @@ dl.datos{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0}
 dl.datos dt{color:var(--mut);font-size:13.5px}dl.datos dd{margin:0}
 
 /* Aviso abajo */
-#toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;z-index:50;display:flex;gap:12px;align-items:center;max-width:92vw}
-#toast button{background:none;border:0;color:var(--acc);font-weight:700;cursor:pointer}
+/* Aviso de abajo: una tira finita de lado a lado, 1 o 2 renglones, con «Deshacer» chiquito a la derecha */
+#toast{position:fixed;left:12px;right:12px;bottom:84px;margin:0 auto;max-width:520px;box-sizing:border-box;background:var(--ink);color:var(--bg);padding:8px 8px 8px 14px;border-radius:12px;font-size:14px;font-weight:500;line-height:1.3;z-index:50;display:flex;gap:10px;align-items:center;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+#toast span{flex:1;min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#toast button{flex:none;background:none;border:0;color:var(--acc);font-weight:700;font-size:14px;padding:8px 10px;border-radius:8px;cursor:pointer}
+#toast button:active{background:rgba(247,168,35,.18)}
+.fab-movil{transition:bottom .2s}
 .banner{background:color-mix(in srgb,var(--acc) 16%,var(--card));border:1px solid var(--acc);color:var(--ink);border-radius:12px;padding:8px 12px;font-size:13px;margin-bottom:12px}
 
 /* Entrar */
@@ -136,7 +140,8 @@ dl.datos dt{color:var(--mut);font-size:13.5px}dl.datos dd{margin:0}
   .cab-movil .solo-pc{display:none!important}
   .mas-movil{display:grid;place-items:center;order:2;margin-left:auto;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card2);font-size:20px;font-weight:700;cursor:pointer;flex:none}
   .fab-movil{display:block;position:fixed;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:9;height:56px;max-width:70vw;padding:0 20px;border:0;border-radius:999px;background:var(--acc);color:#281a08;font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 8px 22px rgba(0,0,0,.4);cursor:pointer}
-  #toast{bottom:calc(144px + env(safe-area-inset-bottom))}
+  #toast{bottom:calc(76px + env(safe-area-inset-bottom))}
+  body.con-toast .fab-movil{bottom:calc(136px + env(safe-area-inset-bottom))}
   .btn{min-height:44px}
   .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-left:-16px;margin-right:-16px;padding:0 16px}
   .chips::-webkit-scrollbar{display:none}

@@ -23,9 +23,9 @@ let toastT;
 export function toast(msg, deshacer, sinAuto) {
   if (!deshacer && !sinAuto && !/no se|revis|no coincide|no puede|falta|error|^se deshizo/i.test(msg)) { const d = store.accionRecien(); if (d) { store.olvidarAccion(); deshacer = () => { d(); toast("Se deshizo", null, true); }; } }
   const t = $("#toast"); clearTimeout(toastT);
-  t.replaceChildren(h("span", null, msg), deshacer ? h("button", { onclick: () => { t.classList.add("hidden"); deshacer(); } }, "Deshacer") : null);
-  t.classList.remove("hidden");
-  toastT = setTimeout(() => t.classList.add("hidden"), deshacer ? 6000 : 2600);
+  t.replaceChildren(h("span", null, msg), deshacer ? h("button", { onclick: () => { t.classList.add("hidden"); document.body.classList.remove("con-toast"); deshacer(); } }, "Deshacer") : null);
+  t.classList.remove("hidden"); document.body.classList.add("con-toast");
+  toastT = setTimeout(() => { t.classList.add("hidden"); document.body.classList.remove("con-toast"); }, deshacer ? 6000 : 2600);
 }
 
 // Panel que sube desde abajo (en PC, ventana centrada)
