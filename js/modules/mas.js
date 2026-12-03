@@ -184,8 +184,24 @@ export function abrirFicha(ced, nom, nueva, fid) {
     else if (ced || nom || fid) sessionStorage.setItem("alas2-ficha-abrir", JSON.stringify({ ced: ced || "", nom: nom || "", fid: fid || "" }));
     if (store.enModo() === "prueba") sessionStorage.setItem("alas-v2-modo", "prueba");
   } catch (e) {}
-  location.href = "ficha/";
+  abrirCapaFicha();
 }
+/* La ficha se abre ADENTRO de la app (una capa encima), sin recargar: comparte los datos y el usuario,
+   anda sin señal y al guardar el interno aparece al instante. La ficha oficial es la misma de siempre. */
+function abrirCapaFicha() {
+  if (document.getElementById("capa-ficha")) return;
+  window.__alas = Object.assign(window.__alas || {}, { store, cerrarFicha });
+  const capa = h("div", { id: "capa-ficha" }, h("iframe", { src: "ficha/?v=" + ((window.__alas && window.__alas.VERSION) || ""), title: "Ficha de ingreso" }));
+  document.body.append(capa); document.body.classList.add("con-ficha");
+  try { history.pushState({ ficha: 1 }, ""); } catch (e) {}
+}
+function cerrarFicha(destino) {
+  const capa = document.getElementById("capa-ficha"); if (!capa) return;
+  capa.remove(); document.body.classList.remove("con-ficha");
+  if (history.state && history.state.ficha) { try { history.replaceState(null, ""); } catch (e) {} }
+  if (destino && destino !== location.hash) location.hash = destino; else document.dispatchEvent(new Event("hoja-cerrada"));
+}
+window.addEventListener("popstate", () => { if (document.getElementById("capa-ficha")) cerrarFicha(""); });
 
 /* ---------- Papelera: lo que se borró por error se puede recuperar ---------- */
 const NOMBRE_COL = { internos: "Interno", turnos: "Turno médico", bitacora: "Nota de bitácora", fichas: "Ficha de ingreso", tareas: "Tarea", productos: "Producto de despensa" };

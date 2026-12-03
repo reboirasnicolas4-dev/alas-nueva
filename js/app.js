@@ -11,7 +11,7 @@ import { vistaBitacora } from "./modules/bitacora.js";
 import { proteger } from "./bloqueo.js";
 import { celularPrimero, esCelular } from "./movil.js";
 
-export const VERSION = "1.1.2";
+export const VERSION = "1.2.0";
 
 // Módulos de la app. Los que tienen "pronto" se construyen en las próximas etapas.
 const MODULOS = [
@@ -224,7 +224,7 @@ export const repintar = () => pintar();
 /* Si la app quedó abierta de un día para otro, se pone al día sola (antes marcaba con la fecha de ayer).
    Y si hay una versión nueva publicada, se recarga sola al volver a la app (sin cortar nada que se esté escribiendo). */
 let diaPintado = new Date().toDateString();
-const ocupado = () => document.querySelector("dialog[open]") || store.hayPendientes() || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "");
+const ocupado = () => document.querySelector("dialog[open]") || document.getElementById("capa-ficha") || store.hayPendientes() || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "");
 async function ponerseAlDia(revisarVersion) {
   if (!store.usuario() || !$("main") || ocupado()) return;
   if (new Date().toDateString() !== diaPintado) { diaPintado = new Date().toDateString(); pintar(); }

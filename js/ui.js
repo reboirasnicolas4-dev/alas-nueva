@@ -1,3 +1,4 @@
+import * as store from "./data/store.js";
 // Ayudas para armar pantallas sin riesgo (los datos nunca se insertan como HTML)
 // append/replaceChildren ignoran los vacíos (null/false), así no aparece "null" en pantalla
 for (const m of ["append", "replaceChildren"]) { const o = Element.prototype[m]; Element.prototype[m] = function (...n) { return o.apply(this, n.flat(Infinity).filter(x => x != null && x !== false)); }; }
@@ -18,7 +19,9 @@ export function h(tag, attrs, ...kids) {
 export const $ = (s, r = document) => r.querySelector(s);
 
 let toastT;
-export function toast(msg, deshacer) {
+/* Aviso abajo. Si recién se guardó algo con este toque, trae «Deshacer» solo (vuelve todo como estaba). */
+export function toast(msg, deshacer, sinAuto) {
+  if (!deshacer && !sinAuto && !/no se|revis|no coincide|no puede|falta|error|^se deshizo/i.test(msg)) { const d = store.accionRecien(); if (d) { store.olvidarAccion(); deshacer = () => { d(); toast("Se deshizo", null, true); }; } }
   const t = $("#toast"); clearTimeout(toastT);
   t.replaceChildren(h("span", null, msg), deshacer ? h("button", { onclick: () => { t.classList.add("hidden"); deshacer(); } }, "Deshacer") : null);
   t.classList.remove("hidden");

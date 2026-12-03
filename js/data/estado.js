@@ -1,0 +1,65 @@
+/* ============================================================================
+   DÓNDE ESTÁ CADA INTERNO — la única regla de la app.
+   Todas las pantallas (Hoy, Internos, Medicación, Cuartos, Mensualidad, Médicos,
+   Bitácora) le preguntan acá. Si cambia una regla de la comunidad, se cambia
+   solo en este archivo y vale para toda la app.
+
+   Reglas de Alas de Libertad:
+   - En tratamiento: estado "activo". Egresados y los del Destallo no son activos.
+   - Del Destallo: no ocupan cama ni reciben medicación ni pagan.
+   - De salida: solo si tocaron «Ya salió»; vuelve al tocar «Ya volvió»
+     (o cuando pasa el día de vuelta). De contención: igual que una salida.
+   - «Otra chacra»: siguen en tratamiento pero no ocupan cama en los cuartos.
+   - Mensualidad (Privados) y aviso MIDES: el mismo día de su ingreso cada mes,
+     solo mientras está haciendo el tratamiento ese día.
+   ========================================================================== */
+import * as store from "./store.js";
+import { calcular, hoy0, parse, addM, mesesDe, porIngreso } from "../logic/fechas.js";
+import { lugarDe } from "../logic/cuartos.js";
+
+/** Los que están haciendo el tratamiento (ordenados: el que más tiempo lleva primero) */
+export const activos = () => store.lista("internos").filter(x => x.estado === "activo").sort(porIngreso);
+
+/** Cálculos de fechas de un interno (salidas, fin, etc.) */
+export const calc = (it, dia = hoy0()) => calcular(it, dia, store.ajustes());
+
+/** Estado completo de un interno un día:
+ *  donde: "casa" | "salida" | "contencion" | "sin ingresar" | "destallo" | "egresado" */
+export function estadoDe(it, dia = hoy0()) {
+  if (!it) return null;
+  if (it.estado !== "activo") {
+    const enDestallo = !!(it.destallo && !it.destallo.hasta);
+    return { it, activo: false, donde: enDestallo ? "destallo" : "egresado", enCasa: false, afuera: false, enDestallo, c: null };
+  }
+  const c = calc(it, dia), yaIngreso = parse(it.ingreso) <= dia;
+  const donde = !yaIngreso ? "sin ingresar" : c.afuera ? (c.afuera.cont ? "contencion" : "salida") : "casa";
+  const lugar = lugarDe(store.buscar("cuartos", it.id));
+  return { it, c, activo: true, donde, enCasa: donde === "casa", afuera: !!c.afuera, enDestallo: false,
+    otraChacra: lugar === "fuera", lugar, terminoTratamiento: c.terminado };
+}
+
+/** Está durmiendo/estando en la casa ese día (no salió, ya ingresó, está en tratamiento) */
+export const enLaCasa = (it, dia = hoy0()) => { const e = estadoDe(it, dia); return !!(e && e.enCasa); };
+
+/** A quién le toca la medicación de esa toma ese día */
+export const tomanMedicacion = (toma, dia = hoy0()) =>
+  activos().filter(i => String(i.meds?.[toma] || "").trim() && enLaCasa(i, dia));
+
+/** Sigue en la casa (para turnos médicos, bitácora, etc.) */
+export const sigueEnTratamiento = id => { const i = store.buscar("internos", id); return !i || i.estado === "activo"; };
+
+/* ---------- Mensualidad / MIDES ---------- */
+/** Día del mes en que le toca (si entró el 31 y el mes tiene 30, le toca el 30) */
+export const diaCobro = (i, y, mm) => new Date(y, mm - 1, Math.min(parse(i.ingreso).getDate(), new Date(y, mm, 0).getDate()));
+/** Estaba haciendo el tratamiento ese día (ya había entrado y no terminó los meses que le tocan) */
+export const enTratamientoEl = (i, dia) => parse(i.ingreso) <= dia && dia < addM(parse(i.ingreso), mesesDe(i, store.ajustes()));
+/** Quiénes pagan (o cumplen fecha MIDES) en el mes "aaaa-mm".
+ *  Los que ya se fueron solo aparecen si quedó anotado que pagaron ese mes (como constancia). */
+export function paganEnMes(m) {
+  const [y, mm] = m.split("-").map(Number), fin = new Date(y, mm, 0);
+  return store.lista("internos").filter(i => parse(i.ingreso) <= fin).filter(i => {
+    if (!enTratamientoEl(i, diaCobro(i, y, mm))) return false;
+    if (i.estado === "activo") return true;
+    return !!store.buscar("mensualidad", m + "|" + i.id);
+  }).sort(porIngreso);
+}

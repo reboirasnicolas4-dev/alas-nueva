@@ -4,10 +4,12 @@ import { calcular, porIngreso, hoy0, fd, iso, parse, addD, days, span, mesesDe }
 import { abrirFicha } from "./mas.js";
 import { lugarDe } from "../logic/cuartos.js";
 import { hacerPDF, encabezado, ajustar, cortar } from "../pdf.js";
+import { hacer } from "../acciones.js";
 
 let filtro = "todos", texto = "";
-export const activos = () => store.lista("internos").filter(x => x.estado === "activo").sort(porIngreso);
-export const calc = it => calcular(it, hoy0(), store.ajustes());
+/* Quién está activo y dónde está cada uno: lo decide una sola regla (data/estado.js) */
+import { activos, calc, estadoDe } from "../data/estado.js";
+export { activos, calc, estadoDe };
 
 /* Los que entraron antes de usar la app nueva tienen la ficha en papel */
 export const FICHAS_DESDE = "2026-12-02";
@@ -281,23 +283,26 @@ function limpiarCont(it) {
 }
 /* Salidas: se marcan a mano. Hasta tocar «Ya salió» sigue en la casa; al tocar «Ya volvió» vuelve a la casa en el momento. */
 export function marcarSalio(it, e) {
-  const d = iso(e.d); Object.assign(it, { salio: d, vuelve: iso(e.v), salioConf: d }); delete it.volvio; delete it.volvioDe;
-  if (it.noSalio === d) delete it.noSalio;
-  store.guardar("internos", it, { accion: "Salió", detalle: it.nombre + " vuelve el " + fd(e.v) + (it.horaSal ? " (lo buscaron " + it.horaSal + ")" : "") });
-  contSalio(it, d);
-  toast(it.cont && it.cont.d === d ? "Anotado: salieron los dos" : "Anotado: " + nombreCorto(it.nombre) + " salió");
+  const d = iso(e.d);
+  hacer("Salió", () => {
+    Object.assign(it, { salio: d, vuelve: iso(e.v), salioConf: d }); delete it.volvio; delete it.volvioDe;
+    if (it.noSalio === d) delete it.noSalio;
+    store.guardar("internos", it);
+    contSalio(it, d);
+  }, { internoId: it.id, detalle: it.nombre + " vuelve el " + fd(e.v) + (it.horaSal ? " (lo buscaron " + it.horaSal + ")" : "") + (it.cont && it.cont.d === d ? " · con " + it.cont.nombre + " de contención" : ""),
+    aviso: it.cont && it.cont.d === d ? "Anotado: salieron los dos" : "Anotado: " + nombreCorto(it.nombre) + " salió" });
 }
 export function marcarVolvio(it) {
   const c = calc(it), hoyI = iso(hoy0());
-  if (c.afuera && c.afuera.cont) { contAntes(store.buscar("internos", it.contSal.de), it); return; }
-  it.volvio = hoyI; it.volvioDe = it.salio;
-  store.guardar("internos", it, { accion: "Volvió", detalle: it.nombre + " volvió el " + fd(hoy0()) });
-  if (it.cont && it.cont.d === it.salio && !it.cont.antes) { const comp = contDe(it); if (comp) contAntes(it, comp); }   // la contención vuelve con él
-  toast("Anotado: " + nombreCorto(it.nombre) + " ya volvió");
+  if (c.afuera && c.afuera.cont) { hacer("La contención volvió", () => contAntes(store.buscar("internos", it.contSal.de), it, true), { internoId: it.id, detalle: it.nombre + " volvió el " + fd(hoy0()), aviso: "Anotado: " + nombreCorto(it.nombre) + " ya volvió" }); return; }
+  hacer("Volvió", () => {
+    it.volvio = hoyI; it.volvioDe = it.salio; store.guardar("internos", it);
+    if (it.cont && it.cont.d === it.salio && !it.cont.antes) { const comp = contDe(it); if (comp) contAntes(it, comp, true); }   // la contención vuelve con él
+  }, { internoId: it.id, detalle: it.nombre + " volvió el " + fd(hoy0()), aviso: "Anotado: " + nombreCorto(it.nombre) + " ya volvió" });
 }
 export function marcarNoSalio(it, d) {
-  it.noSalio = iso(d); if (it.cont && it.cont.d === iso(d)) limpiarCont(it);
-  store.guardar("internos", it, { accion: "No salió", detalle: it.nombre + " " + fd(d) }); toast("Marcado: no salió");
+  hacer("No salió", () => { it.noSalio = iso(d); if (it.cont && it.cont.d === iso(d)) limpiarCont(it); store.guardar("internos", it); },
+    { internoId: it.id, detalle: it.nombre + " " + fd(d), aviso: "Marcado: no salió" });
 }
 function moverCont(it, d, v) {
   const comp = contDe(it), viejo = it.cont.d; Object.assign(it.cont, { d, v });
@@ -311,12 +316,12 @@ function contSalio(it, d) {
   if (!it.cont || it.cont.d !== d) return; const comp = contDe(it);
   if (comp && comp.contSal && comp.contSal.de === it.id) { comp.contSal.conf = true; if (it.cont.cuenta && comp.salio === d) comp.salioConf = d; store.guardar("internos", comp, { accion: "Salió de contención", detalle: comp.nombre + " con " + it.nombre }); }
 }
-function contAntes(sale, comp) {
+function contAntes(sale, comp, callado) {
   const hoyI = iso(hoy0());
   if (sale && sale.cont) { sale.cont.antes = hoyI; store.guardar("internos", sale); }
   if (comp && comp.contSal) { comp.contSal.antes = hoyI; if (sale && sale.cont && sale.cont.cuenta && comp.salio === comp.contSal.d) comp.vuelve = hoyI;
     store.guardar("internos", comp, { accion: "La contención volvió antes", detalle: comp.nombre + " volvió el " + fd(hoy0()) + (sale ? " (fue con " + sale.nombre + ")" : "") }); }
-  toast("Anotado: la contención ya volvió");
+  if (!callado) toast("Anotado: la contención ya volvió");
 }
 /* En la ficha (pestaña Salidas): quién va de contención en su próxima salida, o con quién va él de contención */
 function bloqueCont(it, lis, hoy, admin, cerrar) {

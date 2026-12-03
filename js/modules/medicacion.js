@@ -1,15 +1,13 @@
 import { h, toast, hoja, avatar, campo, nombreCorto, TOMAS, fechaLarga, buscador } from "../ui.js";
 import * as store from "../data/store.js";
+import { tomanMedicacion } from "../data/estado.js";
 import { hacerPDF, encabezado, ajustar, cortar } from "../pdf.js";
 import { calcular, hoy0, iso, parse, tomaPorHora, porIngreso, addD, fd } from "../logic/fechas.js";
 
 let toma = tomaPorHora(), tomaAMano = false, verHechos = true, ultimo = { id: "", t: 0 };
 
 // Quiénes toman en esa toma ese día (sin los que están de salida ni los que todavía no ingresaron)
-export function quienesToman(t, fecha = hoy0()) {
-  const r = store.ajustes();
-  return store.lista("internos").filter(i => i.estado === "activo" && String(i.meds?.[t] || "").trim() && parse(i.ingreso) <= fecha && !calcular(i, fecha, r).afuera).sort(porIngreso);
-}
+export const quienesToman = (t, fecha = hoy0()) => tomanMedicacion(t, fecha);   // la regla está en data/estado.js
 export const marcaDe = (fecha, t, id) => store.lista("entregas").find(e => e.fecha === fecha && e.toma === t && e.internoId === id);
 export function cuenta(t, fecha = hoy0()) { const q = quienesToman(t, fecha), f = iso(fecha); return { tot: q.length, hechas: q.filter(i => marcaDe(f, t, i.id)).length }; }
 

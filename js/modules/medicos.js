@@ -1,5 +1,6 @@
 import { h, hoja, toast, confirmar, avatar, campo, nombreCorto, DIAS, MESES } from "../ui.js";
 import * as store from "../data/store.js";
+import { sigueEnTratamiento } from "../data/estado.js";
 import { hoy0, iso, parse, days, fd, addD, addM, porIngreso } from "../logic/fechas.js";
 import { activos, calc } from "./internos.js";
 
@@ -10,7 +11,7 @@ const MEDIOS = { camioneta: "🚐 Camioneta", "ómnibus": "🚌 Ómnibus", otro:
 let vista = "prox", mesVer = null, internoVer = "";
 
 const turnos = () => store.lista("turnos");
-const sigueEnLaCasa = t => { const i = store.buscar("internos", t.internoId); return !i || i.estado === "activo"; };
+const sigueEnLaCasa = t => sigueEnTratamiento(t.internoId);   // la regla está en data/estado.js
 const pendientes = () => turnos().filter(t => t.estado === "pendiente" && sigueEnLaCasa(t)).sort((a, b) => (a.fecha + (a.hora || "")).localeCompare(b.fecha + (b.hora || "")));
 
 /** Lo que falta hacer para un turno (igual criterio que los avisos actuales) */

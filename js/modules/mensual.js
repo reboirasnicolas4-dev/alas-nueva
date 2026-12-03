@@ -1,5 +1,6 @@
 import { h, toast, MESES, TOMAS } from "../ui.js";
 import * as store from "../data/store.js";
+import { paganEnMes, diaCobro } from "../data/estado.js";
 import { hoy0, iso, parse, porIngreso, calcular, addM, mesesDe } from "../logic/fechas.js";
 
 let mesSel = null;
@@ -14,16 +15,7 @@ let grupo = "Privado";
    - Ya había ingresado ese día y el tratamiento todavía no terminó (los 9 meses).
    - No están los egresados ni los del Destallo.
    - En meses que ya pasaron se ve también a quien pagó y después se fue (queda la constancia). */
-function quienesPagan(m) {
-  const [y, mm] = m.split("-").map(Number), r = store.ajustes();
-  return internosDelMes(m).filter(i => {
-    const c = diaCobro(i, y, mm), fin = addM(parse(i.ingreso), mesesDe(i, r));
-    if (parse(i.ingreso) > c || c >= fin) return false;
-    if (i.estado === "activo") return true;
-    return !!store.buscar("mensualidad", m + "|" + i.id); // ya se fue: solo si quedó anotado que pagó
-  });
-}
-const diaCobro = (i, y, mm) => new Date(y, mm - 1, Math.min(parse(i.ingreso).getDate(), new Date(y, mm, 0).getDate()));
+const quienesPagan = m => paganEnMes(m);   // la regla está en data/estado.js
 function estado(i, y, mm, t) {
   const mides = i.tipo === "MIDES";
   if (t) return { txt: (mides ? "✓ Avisado · " : "✓ Pagó · ") + new Date(t.tildado).toLocaleDateString("es-UY") + " · " + t.por, cls: "ok" };

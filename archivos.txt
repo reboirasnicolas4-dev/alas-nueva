@@ -13,6 +13,8 @@ index.html
 js/app.js
 js/avisos.js
 js/bloqueo.js
+js/data/estado.js
+js/acciones.js
 js/movil.js
 js/data/demo.js
 js/data/nube.js

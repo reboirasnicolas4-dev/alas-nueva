@@ -22,7 +22,8 @@ export function iniciarPrueba() {
   if (!db || db.version !== 3) { db = datosDePrueba(); db.version = 3; grabar(); }
   for (const c of COLECCIONES) if (c !== "ajustes") db[c] = db[c] || [];
   db.ajustes = Object.assign({}, DEFAULT_REGLAS, Array.isArray(db.ajustes) ? {} : db.ajustes || {});
-  try { window.addEventListener("storage", e => { if (e.key === CLAVE && modo === "prueba") { db = leer(); avisar(); } }); } catch (e) {}
+  fotoBase();
+  try { window.addEventListener("storage", e => { if (e.key === CLAVE && modo === "prueba") { db = leer(); fotoBase(); avisar(); } }); } catch (e) {}
 }
 
 /** Modo nube: se llama después de entrar con un usuario aprobado */
@@ -82,7 +83,54 @@ function sinPisar(col, obj) {
   return obj;
 }
 
+/* ---------- Acciones: cada cosa que se hace queda en el Registro igual y se puede deshacer ----------
+   accion("Salió", { detalle, internoId }, () => { ...guardar/borrar... }) junta todos los cambios en uno:
+   un solo renglón en el Registro y una función para deshacerlos todos juntos. */
+let tx = null;
+function fotoBase() { for (const c of COLECCIONES) if (Array.isArray(db[c])) db[c].forEach(d => { if (d && typeof d === "object") base.set(d, JSON.stringify(d)); }); }
+function anotarCambio(col, id) {
+  if (!tx || col === "registro") return; const k = col + "|" + id; if (tx.cambios.has(k)) return;
+  const cur = (db[col] || []).find(x => x.id === id);
+  tx.cambios.set(k, { col, id, antes: cur ? (base.get(cur) || JSON.stringify(cur)) : null });
+}
+function cerrarTx(t, titulo, detalle, internoId) {
+  const det = detalle || [...new Set(t.notas.map(n => n.detalle).filter(Boolean))].join(" · ");
+  const quien = internoId || (t.notas.find(n => n.internoId) || {}).internoId || "";
+  titulo = titulo || (t.notas[0] || {}).accion || "";
+  if (titulo && (t.cambios.size || det)) anotar(titulo, quien, det);
+  t.deshacer = () => {
+    for (const { col, id, antes } of [...t.cambios.values()].reverse()) {
+      db[col] = db[col] || [];
+      if (antes === null) { db[col] = db[col].filter(x => x.id !== id); enviar(() => nube.eliminar(col, id)); }
+      else { const o = JSON.parse(antes), i = db[col].findIndex(x => x.id === id); if (i >= 0) db[col][i] = o; else db[col].push(o); base.set(o, antes); enviar(() => nube.escribir(col, o)); }
+    }
+    anotar("Deshizo: " + (titulo || "un cambio"), quien, det); grabar(); avisar();
+  };
+  t.hubo = t.cambios.size > 0; t.cerrada = true; t.cuando = Date.now();
+  return t;
+}
+/** Junta varios cambios en una sola acción (un renglón en el Registro y un solo Deshacer) */
+export function accion(titulo, { detalle = "", internoId = "" } = {}, fn) {
+  const afuera = tx && !tx.auto ? tx : null; if (tx && tx.auto) cerrarAuto();
+  tx = { cambios: new Map(), notas: [] };
+  let res, t;
+  try { res = fn(); } finally { t = tx; tx = afuera; }
+  if (afuera) { t.cambios.forEach((v, k) => { if (!afuera.cambios.has(k)) afuera.cambios.set(k, v); }); afuera.notas.push(...t.notas); return { res, deshacer: () => {}, hubo: false }; }
+  cerrarTx(t, titulo, detalle, internoId);
+  ultima = t; return { res, deshacer: t.deshacer, hubo: t.hubo };
+}
+/* Lo que se toca con un mismo toque (en el mismo momento) queda como UNA acción sola, aunque nadie la haya agrupado:
+   un renglón en el Registro y el aviso trae «Deshacer» solo. */
+let ultima = null;
+function abrirAuto() { if (tx) return; tx = { cambios: new Map(), notas: [], auto: true }; queueMicrotask(cerrarAuto); }
+function cerrarAuto() { if (!tx || !tx.auto) return; const t = tx; tx = null; cerrarTx(t); if (t.hubo) ultima = t; }
+/** La acción que se acaba de hacer (para que el aviso ofrezca «Deshacer») */
+export function accionRecien() { const t = tx && tx.auto ? tx : ultima; if (!t || (t.cerrada && (t.usada || !t.hubo || Date.now() - t.cuando > 2000))) return null;
+  t.usada = true;
+  return () => { if (!t.cerrada) cerrarAuto(); if (t.deshacer) t.deshacer(); }; }
+export const olvidarAccion = () => { ultima = null; };
 function anotar(accion, internoId, detalle) {
+  if (tx) { tx.notas.push({ accion, internoId, detalle }); return; }
   const r = { id: nuevoId("r"), fecha: new Date().toISOString(), usuario: usuarioActual?.nombre || "?", email: usuarioActual?.email || "", accion, internoId: internoId || "", detalle: detalle || "" };
   db.registro.unshift(r);
   if (db.registro.length > 3000) db.registro.length = 3000;
@@ -93,12 +141,14 @@ function anotar(accion, internoId, detalle) {
 export function guardar(col, obj, { accion, detalle, internoId } = {}) {
   db[col] = db[col] || [];
   if (!obj.id) obj.id = nuevoId(col.slice(0, 1));
+  if (col !== "registro") abrirAuto();
+  anotarCambio(col, obj.id);
   sinPisar(col, obj);
   const i = db[col].findIndex(x => x.id === obj.id);
   if (i >= 0) db[col][i] = obj; else db[col].push(obj);
   enviar(() => nube.escribir(col, obj));
   if (accion) anotar(accion, internoId ?? (col === "internos" ? obj.id : ""), detalle);
-  if (modo === "nube") base.set(obj, JSON.stringify(obj));
+  base.set(obj, JSON.stringify(obj));
   grabar(); avisar();
   return obj;
 }
@@ -107,6 +157,7 @@ const A_PAPELERA = ["internos", "turnos", "bitacora", "fichas", "tareas", "produ
 export function borrar(col, id, { accion, detalle, internoId } = {}) {
   db[col] = db[col] || [];
   const viejo = db[col].find(x => x.id === id);
+  abrirAuto(); anotarCambio(col, id);
   if (viejo && A_PAPELERA.includes(col)) guardar("papelera", { id: col + "_" + id + "_" + Date.now().toString(36), col, doc: JSON.stringify(viejo), fecha: new Date().toISOString(), quien: usuarioActual ? usuarioActual.nombre : "", que: detalle || viejo.nombre || viejo.titulo || id });
   db[col] = db[col].filter(x => x.id !== id);
   enviar(() => nube.eliminar(col, id));
