@@ -6,7 +6,7 @@ function cargarJsPDF() {
   if (window.jspdf) return Promise.resolve(window.jspdf.jsPDF);
   if (!cargando) cargando = new Promise((ok, mal) => {
     const s = document.createElement("script");
-    s.src = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
+    s.src = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/4.2.1/jspdf.umd.min.js";
     s.onload = () => ok(window.jspdf.jsPDF);
     s.onerror = () => { cargando = null; mal(new Error("No se pudo cargar el generador de PDF. Revisá la conexión.")); };
     document.head.append(s);

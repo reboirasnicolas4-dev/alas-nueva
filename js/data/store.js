@@ -132,6 +132,17 @@ export function accionRecien() { const t = tx && tx.auto ? tx : ultima; if (!t |
   t.usada = true;
   return () => { if (!t.cerrada) cerrarAuto(); if (t.deshacer) t.deshacer(); }; }
 export const olvidarAccion = () => { ultima = null; };
+/* Control de datos al crear: que no entre un interno sin nombre o con una fecha que no existe */
+const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+const fechaOk = v => FECHA.test(String(v || "")) && !isNaN(new Date(v + "T12:00:00"));
+function revisarNuevo(col, o) {
+  if (col === "internos") {
+    if (!String(o.nombre || "").trim()) throw new Error("Falta el nombre del interno.");
+    if (!fechaOk(o.ingreso)) throw new Error("La fecha de ingreso no es válida.");
+    if (String(o.nombre).length > 120) throw new Error("El nombre es demasiado largo.");
+  }
+  if (col === "turnos" && !fechaOk(o.fecha)) throw new Error("La fecha del turno no es válida.");
+}
 function anotar(accion, internoId, detalle) {
   if (tx) { tx.notas.push({ accion, internoId, detalle }); return; }
   const r = { id: nuevoId("r"), fecha: new Date().toISOString(), usuario: usuarioActual?.nombre || "?", email: usuarioActual?.email || "", accion, internoId: internoId || "", detalle: detalle || "" };
@@ -143,6 +154,8 @@ function anotar(accion, internoId, detalle) {
 /** Guarda (crea o cambia) un registro y deja constancia en Registro */
 export function guardar(col, obj, { accion, detalle, internoId } = {}) {
   db[col] = db[col] || [];
+  const nuevo = !obj.id || !(db[col] || []).some(x => x.id === obj.id);
+  if (nuevo) revisarNuevo(col, obj);
   if (!obj.id) obj.id = nuevoId(col.slice(0, 1));
   if (col !== "registro") abrirAuto();
   anotarCambio(col, obj.id);

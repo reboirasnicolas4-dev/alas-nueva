@@ -11,7 +11,7 @@ import { vistaBitacora } from "./modules/bitacora.js";
 import { proteger } from "./bloqueo.js";
 import { celularPrimero, esCelular } from "./movil.js";
 
-export const VERSION = "1.2.3";
+export const VERSION = "1.2.4";
 
 // Módulos de la app. Los que tienen "pronto" se construyen en las próximas etapas.
 const MODULOS = [
@@ -75,7 +75,8 @@ function pantallaNube(vista = "entrar", msg = "") {
     if (/email-already-in-use/.test(c)) return "Ese correo ya tiene usuario. Entrá con tu contraseña.";
     if (/weak-password/.test(c)) return "La contraseña tiene que tener al menos 6 caracteres.";
     if (/network/.test(c)) return "No hay conexión a internet.";
-    return "No se pudo: " + c;
+    console.error("Error al entrar:", c);
+    return "No se pudo entrar. Revisá la señal y probá de nuevo en un rato.";
   };
   let caja;
   if (vista === "entrar") {
@@ -194,7 +195,9 @@ async function arrancar() {
   let pendiente = false;
   store.alCambiar(() => { if (!store.usuario()) return; if (document.querySelector("dialog[open]")) pendiente = true; else pintar(); });
   document.addEventListener("hoja-cerrada", () => { if (pendiente && !document.querySelector("dialog[open]")) { pendiente = false; pintar(); } });
-  store.setAlError(e => { console.error(e); if (/permission/i.test(String(e && e.code || e))) toast("No tenés permiso para cambiar eso."); });
+  store.setAlError(e => { console.error(e); const c = String(e && e.code || e);
+    if (/permission/i.test(c)) toast("No tenés permiso para cambiar eso.");
+    else if (!/unavailable|network|offline/i.test(c)) toast("No se pudo guardar. Probá de nuevo; si sigue, avisale a Nicolás."); });
   let prueba = /[?&]prueba/.test(location.search); try { prueba = prueba || sessionStorage.getItem("alas-v2-modo") === "prueba"; } catch (e) {}
   if (!prueba) {
     try { nube = await import("./data/nube.js"); await nube.cargarSDK(); }
@@ -210,6 +213,10 @@ async function arrancar() {
   $("#app").replaceChildren(h("p", { class: "vacio" }, "Cargando…"));
   nube.alCambiarSesion(async user => {
     if (!user) { store.cortarNube(); store.setUsuario(null); pantallaNube(); return; }
+    /* Seguridad: si en este aparato no se usó la app por más de 30 días, la sesión se cierra sola */
+    let ult = 0; try { ult = Number(localStorage.getItem("alas-v2-uso")) || 0; } catch (e) {}
+    if (ult && Date.now() - ult > 30 * 864e5) { try { localStorage.removeItem("alas-v2-uso"); } catch (e) {} await nube.salir(); setTimeout(() => toast("Por seguridad: hace más de un mes que no se usaba en este aparato. Entrá de nuevo."), 600); return; }
+    try { localStorage.setItem("alas-v2-uso", String(Date.now())); } catch (e) {}
     let p = null;
     for (let i = 0; i < 5 && !p; i++) { try { p = await nube.perfil(user.uid); } catch (e) {} if (!p) await new Promise(r => setTimeout(r, 700)); }
     if (!p || p.rol === "Pendiente") { pantallaNube("pendiente"); return; }
@@ -235,7 +242,7 @@ async function ponerseAlDia(revisarVersion) {
   try { const t = await (await fetch("index.html?nv=" + Date.now(), { cache: "no-store" })).text(), v = (t.match(/app\.js\?v=([\w.]+)/) || [])[1];
     if (v && v !== VERSION && !ocupado()) location.reload(); } catch (e) {}
 }
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") ponerseAlDia(true); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { ponerseAlDia(true); if (store.usuario() && store.enModo() === "nube") try { localStorage.setItem("alas-v2-uso", String(Date.now())); } catch (e) {} } });
 setInterval(() => ponerseAlDia(false), 60e3);
 setInterval(() => { if (document.visibilityState === "visible") ponerseAlDia(true); }, 15 * 60e3);
 
