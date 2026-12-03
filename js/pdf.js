@@ -17,7 +17,8 @@ let logo = null;
 async function logoData() {
   if (logo !== null) return logo;
   try {   // el logo original de la comunidad (el de las planillas), en JPG liviano
-    const img = new Image(); img.src = "img/logo-original.jpg"; await img.decode();
+    const img = new Image();
+    await new Promise((ok, mal) => { img.onload = ok; img.onerror = mal; setTimeout(() => mal(new Error("logo lento")), 4000); img.src = "img/logo-original.jpg"; });
     const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
     c.getContext("2d").drawImage(img, 0, 0); logo = { data: c.toDataURL("image/jpeg", 0.85), w: img.naturalWidth, h: img.naturalHeight };
   } catch (e) { logo = ""; }
