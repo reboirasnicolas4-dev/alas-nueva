@@ -1,4 +1,4 @@
-import { h, hoja, toast, confirmar, avatar, campo, nombreCorto } from "../ui.js";
+import { h, hoja, toast, confirmar, avatar, campo, nombreCorto, fechaLarga } from "../ui.js";
 import * as store from "../data/store.js";
 import { fd, parse, porIngreso, iso, hoy0 } from "../logic/fechas.js";
 import { ficha } from "./internos.js";
@@ -100,14 +100,44 @@ function destallo(cont) {
   }
 }
 
+/* Registro: lo que pasó, agrupado por día, fácil de leer en el celular */
+const GRUPOS_REG = [
+  ["todo", "Todo", null],
+  ["salidas", "🚪 Salidas", /sali|volvi|contenci/i],
+  ["meds", "💊 Medicación", /medicaci|dada|tom[oó]|marca/i],
+  ["ingresos", "👥 Ingresos y egresos", /ingres|egres|ficha|interno|destallo|borrad|papelera/i],
+  ["cuartos", "🛏 Cuartos", /cuarto|sector|rot[oó]|tropilla|cama/i],
+  ["medicos", "🩺 Médicos", /turno|m[eé]dic|vi[aá]tico/i],
+  ["otros", "Otros", null]];
+const iconoReg = a => /deshizo/i.test(a) ? "↶" : /sali|volvi|contenci/i.test(a) ? "🚪" : /medicaci|dada|tom[oó]|marca/i.test(a) ? "💊" : /egres|baja/i.test(a) ? "➖" : /ingres|interno|ficha/i.test(a) ? "➕"
+  : /cuarto|sector|rot[oó]|tropilla|cama/i.test(a) ? "🛏" : /turno|m[eé]dic|vi[aá]tico/i.test(a) ? "🩺" : /mensualidad|pag/i.test(a) ? "💵" : /bit[aá]cora|nota|tarea/i.test(a) ? "📝" : /despensa/i.test(a) ? "🥫" : /usuario|rol|permiso/i.test(a) ? "👤" : "•";
 function registro(cont) {
-  const rs = store.lista("registro"); let q = "";
-  const lista = h("ul", { class: "lim card" });
-  const pintar = () => lista.replaceChildren(...rs.filter(r => !q || (r.accion + r.detalle + r.usuario).toLowerCase().includes(q)).slice(0, 400).map(r =>
-    h("li", null, h("span", { class: "small mut num", style: { minWidth: "92px" } }, new Date(r.fecha).toLocaleString("es-UY", { dateStyle: "short", timeStyle: "short" })),
-      h("span", null, h("b", null, r.accion), r.detalle ? " · " + r.detalle : ""), h("span", { class: "spacer" }), h("span", { class: "small mut" }, r.usuario))));
-  cont.append(h("h1", null, "Registro"), h("div", { class: "buscar", style: { marginTop: "10px" } }, h("input", { type: "text", placeholder: "Buscar en el registro", oninput: e => { q = e.target.value.toLowerCase(); pintar(); } })), lista);
-  pintar(); if (!rs.length) lista.replaceChildren(h("li", { class: "mut" }, "Todavía no hay cambios."));
+  const rs = store.lista("registro"); let q = "", grupo = "todo", cuantos = 80;
+  const enGrupo = r => { if (grupo === "todo") return true; const g = GRUPOS_REG.find(x => x[0] === grupo);
+    if (g[2]) return g[2].test(r.accion); return !GRUPOS_REG.some(x => x[2] && x[2].test(r.accion)); };
+  const caja = h("div");
+  const chips = h("div", { class: "chips" }, GRUPOS_REG.map(([k, n]) => h("button", { class: "chip" + (k === grupo ? " on" : ""), onclick: e => { grupo = k; cuantos = 80; chips.querySelectorAll(".chip").forEach(c => c.classList.toggle("on", c === e.currentTarget)); pintar(); } }, n)));
+  const diaDe = f => { const d = new Date(f), x = new Date(d.getFullYear(), d.getMonth(), d.getDate()), n = Math.round((hoy0() - x) / 864e5);
+    return n === 0 ? "Hoy" : n === 1 ? "Ayer" : fechaLarga(x); };
+  const pintar = () => {
+    const lis = rs.filter(r => enGrupo(r) && (!q || (r.accion + " " + r.detalle + " " + r.usuario).toLowerCase().includes(q)));
+    if (!lis.length) { caja.replaceChildren(h("p", { class: "mut", style: { textAlign: "center", marginTop: "24px" } }, rs.length ? "No hay nada con eso." : "Todavía no hay cambios.")); return; }
+    const out = []; let dia = "";
+    lis.slice(0, cuantos).forEach(r => {
+      const d = diaDe(r.fecha); if (d !== dia) { dia = d; out.push(h("div", { class: "reg-dia" }, d)); }
+      const it = r.internoId && store.buscar("internos", r.internoId);
+      out.push(h(it ? "button" : "div", { class: "reg", onclick: it ? () => ficha(it) : null },
+        h("span", { class: "reg-ic" }, iconoReg(r.accion)),
+        h("span", { class: "reg-tx" }, h("b", null, r.accion), r.detalle ? h("span", { class: "reg-det" }, r.detalle) : null,
+          h("span", { class: "reg-meta" }, new Date(r.fecha).toLocaleTimeString("es-UY", { hour: "2-digit", minute: "2-digit" }) + " · " + (r.usuario || "")))));
+    });
+    if (lis.length > cuantos) out.push(h("button", { class: "btn", style: { width: "100%", marginTop: "10px" }, onclick: () => { cuantos += 120; pintar(); } }, "Ver más (" + (lis.length - cuantos) + ")"));
+    caja.replaceChildren(...out);
+  };
+  cont.append(h("h1", null, "Registro"), h("p", { class: "small mut", style: { margin: "2px 0 0" } }, "Todo lo que se hizo en la app: qué, quién y cuándo. Tocá uno para ver a esa persona."),
+    h("div", { class: "buscar" }, h("input", { type: "search", placeholder: "Buscar (nombre, qué pasó, quién)", oninput: e => { q = e.target.value.toLowerCase().trim(); cuantos = 80; pintar(); } })),
+    chips, caja);
+  pintar();
 }
 
 function ajustes(cont) {

@@ -11,7 +11,7 @@ import { vistaBitacora } from "./modules/bitacora.js";
 import { proteger } from "./bloqueo.js";
 import { celularPrimero, esCelular } from "./movil.js";
 
-export const VERSION = "1.2.2";
+export const VERSION = "1.2.3";
 
 // Módulos de la app. Los que tienen "pronto" se construyen en las próximas etapas.
 const MODULOS = [
@@ -221,6 +221,9 @@ async function arrancar() {
   });
 }
 export const repintar = () => pintar();
+/* Como una app: no se agranda ni se achica con los dedos (en iPhone también) */
+["gesturestart", "gesturechange"].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
+document.addEventListener("touchmove", e => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
 /* Si la app quedó abierta de un día para otro, se pone al día sola (antes marcaba con la fecha de ayer).
    Y si hay una versión nueva publicada, se recarga sola al volver a la app (sin cortar nada que se esté escribiendo). */
 let diaPintado = new Date().toDateString();
