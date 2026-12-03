@@ -168,8 +168,9 @@ export function ficha(it, pest = "datos") {
         h("span", { class: "small mut" }, e.v < hoy ? "pasó" : e.d <= hoy ? "ahora" : "en " + days(hoy, e.d) + " d")))),
       !lis.length ? h("p", { class: "mut" }, "No tiene salidas pendientes.") : null,
       admin && it.estado === "activo" ? h("div", { class: "row wrap", style: { marginTop: "14px" } },
-        c.sal && +c.sal === +hoy && !c.afuera ? h("button", { class: "btn pri", onclick: () => { it.salioConf = iso(hoy); if (!it.salio || it.salio !== iso(hoy)) { it.salio = iso(hoy); it.vuelve = iso(addD(hoy, (c.salNum <= r.salidasCortas ? r.diasSalidaCorta : r.diasSalidaLarga))); } store.guardar("internos", it, { accion: "Salió", detalle: it.nombre + " vuelve el " + fd(parse(it.vuelve)) }); contSalio(it, iso(hoy)); toast(it.cont && it.cont.d === iso(hoy) ? "Anotado: salieron los dos" : "Anotado: salió hoy"); p.cerrar(); } }, "✔ Salió hoy") : null,
-        c.sal ? h("button", { class: "btn", onclick: () => { it.noSalio = iso(c.sal); if (it.cont && it.cont.d === iso(c.sal)) limpiarCont(it); store.guardar("internos", it, { accion: "No salió", detalle: it.nombre + " " + fd(c.sal) }); toast("Marcado: no salió"); p.cerrar(); } }, "No salió") : null,
+        c.pendSal ? h("button", { class: "btn pri", onclick: () => { marcarSalio(it, c.pendSal); p.cerrar(); } }, "✔ Ya salió") : null,
+        c.afuera ? h("button", { class: "btn pri", onclick: () => { marcarVolvio(it); p.cerrar(); } }, "✔ Ya volvió") : null,
+        (c.pendSal || c.sal) && !c.afuera ? h("button", { class: "btn", onclick: () => { marcarNoSalio(it, (c.pendSal || { d: c.sal }).d); p.cerrar(); } }, "No salió") : null,
         h("button", { class: "btn", onclick: () => { p.cerrar(); salidaAMano(it); } }, "📅 Poner salida a mano")) : null);
   };
   /* Historial: todo lo que pasó con esta persona, venga de donde venga (Bitácora, Médicos, Medicación, Salidas, Mensualidad, cambios) */
@@ -277,6 +278,26 @@ function limpiarCont(it) {
     delete comp.contSal; store.guardar("internos", comp, { accion: "Ya no va de contención", detalle: comp.nombre + " (con " + it.nombre + ")" });
   }
   delete it.cont;
+}
+/* Salidas: se marcan a mano. Hasta tocar «Ya salió» sigue en la casa; al tocar «Ya volvió» vuelve a la casa en el momento. */
+export function marcarSalio(it, e) {
+  const d = iso(e.d); Object.assign(it, { salio: d, vuelve: iso(e.v), salioConf: d }); delete it.volvio; delete it.volvioDe;
+  if (it.noSalio === d) delete it.noSalio;
+  store.guardar("internos", it, { accion: "Salió", detalle: it.nombre + " vuelve el " + fd(e.v) + (it.horaSal ? " (lo buscaron " + it.horaSal + ")" : "") });
+  contSalio(it, d);
+  toast(it.cont && it.cont.d === d ? "Anotado: salieron los dos" : "Anotado: " + nombreCorto(it.nombre) + " salió");
+}
+export function marcarVolvio(it) {
+  const c = calc(it), hoyI = iso(hoy0());
+  if (c.afuera && c.afuera.cont) { contAntes(store.buscar("internos", it.contSal.de), it); return; }
+  it.volvio = hoyI; it.volvioDe = it.salio;
+  store.guardar("internos", it, { accion: "Volvió", detalle: it.nombre + " volvió el " + fd(hoy0()) });
+  if (it.cont && it.cont.d === it.salio && !it.cont.antes) { const comp = contDe(it); if (comp) contAntes(it, comp); }   // la contención vuelve con él
+  toast("Anotado: " + nombreCorto(it.nombre) + " ya volvió");
+}
+export function marcarNoSalio(it, d) {
+  it.noSalio = iso(d); if (it.cont && it.cont.d === iso(d)) limpiarCont(it);
+  store.guardar("internos", it, { accion: "No salió", detalle: it.nombre + " " + fd(d) }); toast("Marcado: no salió");
 }
 function moverCont(it, d, v) {
   const comp = contDe(it), viejo = it.cont.d; Object.assign(it.cont, { d, v });

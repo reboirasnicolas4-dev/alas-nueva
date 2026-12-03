@@ -69,22 +69,29 @@ export const numSalida = (ing, s, r = DEFAULT_REGLAS) => Math.max(1, fullM(ing, 
 export function calcular(it, hoy, r = DEFAULT_REGLAS) {
   const ing = parse(it.ingreso), fin = addM(ing, mesesDe(it, r));
   const skip = it.noSalio ? +parse(it.noSalio) : null;
-  const man = it.salio && it.vuelve ? { n: numSalida(ing, parse(it.salio), r), d: parse(it.salio), v: parse(it.vuelve), man: true, conf: !!it.salioConf && it.salioConf === it.salio } : null;
+  let man = it.salio && it.vuelve ? { n: numSalida(ing, parse(it.salio), r), d: parse(it.salio), v: parse(it.vuelve), man: true, conf: !!it.salioConf && it.salioConf === it.salio } : null;
+  if (man && !man.conf && +man.d === skip) man = null;                 // «No salió» también vale para una salida puesta a mano
+  const volvio = it.volvio && it.volvioDe === it.salio ? parse(it.volvio) : null;   // tocaron «Ya volvió»
   const evs = planSalidas(ing, fin, r).filter(p => +p.d !== skip && !(man && man.n === p.n)).map(p => ({ n: p.n, d: p.d, v: p.v }));
   if (man) evs.push(man);
-  const pendiente = e => !e.conf && +e.d === +hoy; // una salida de hoy no cuenta hasta tocar «Salió hoy»
-  let vuelveEn = null, afuera = null;
-  for (const e of evs) if (!pendiente(e) && hoy >= e.d && hoy <= e.v) { vuelveEn = days(hoy, e.v); afuera = e; }
+  // Solo está afuera si tocaron «Ya salió», y deja de estarlo al tocar «Ya volvió» (o al pasar el día de vuelta).
+  // Una salida que llegó y nadie marcó queda «para marcar» (pendSal): sigue en la casa.
+  let vuelveEn = null, afuera = null, pendSal = null;
+  for (const e of evs) {
+    if (hoy < e.d || hoy > e.v) continue;
+    if (e.conf) { if (!(e.man && volvio && hoy >= volvio)) { vuelveEn = days(hoy, e.v); afuera = e; } }
+    else if (!pendSal || e.d < pendSal.d) pendSal = e;
+  }
   // De contención con otro interno: está afuera esos días aunque no sea su salida (si volvió antes, desde ese día ya está en la casa)
   const cs = it.contSal;
   if (cs && cs.d && cs.v && !afuera) {
     const d = parse(cs.d), v = parse(cs.v), antes = cs.antes ? parse(cs.antes) : null;
-    if ((cs.conf || +d !== +hoy) && hoy >= d && hoy <= v && !(antes && hoy >= antes)) { afuera = { d, v, cont: true, de: cs.nombre || "" }; vuelveEn = days(hoy, v); }
+    if (cs.conf && hoy >= d && hoy <= v && !(antes && hoy >= antes)) { afuera = { d, v, cont: true, de: cs.nombre || "" }; vuelveEn = days(hoy, v); }
   }
   const fut = evs.filter(e => e.d >= hoy).sort((a, b) => a.d - b.d);
   const sal = fut.length ? fut[0] : null;
   return {
-    ing, fin, evs, afuera, vuelveEn,
+    ing, fin, evs, afuera, vuelveEn, pendSal: afuera ? null : pendSal,
     lleva: ing > hoy ? "Aún no ingresa" : span(ing, hoy),
     falta: fin <= hoy ? "Cumplido" : span(hoy, fin),
     terminado: fin <= hoy,

@@ -158,6 +158,8 @@ dl.datos dt{color:var(--mut);font-size:13.5px}dl.datos dd{margin:0}
 .menu-movil .opc{display:flex;align-items:center;width:100%;min-height:56px;padding:0 4px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;font-size:16px;font-weight:600;cursor:pointer}
 .menu-movil .opc:last-child{border-bottom:0}.menu-movil .opc.peligro{color:var(--bad)}.menu-movil .opc:disabled{opacity:.5}
 
+li.con-botones{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+li.con-botones>.int{min-width:0}
 /* Impresión */
 @media print{header.top,nav.tabs,#toast,.no-print{display:none!important}body{background:#fff;color:#000}.card{border:0}}
 

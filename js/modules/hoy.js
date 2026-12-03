@@ -1,7 +1,7 @@
 import { h, fechaLarga, nombreCorto, TOMAS, DIAS } from "../ui.js";
 import * as store from "../data/store.js";
 import { hoy0, days, fd, addD } from "../logic/fechas.js";
-import { activos, calc, ficha } from "./internos.js";
+import { activos, calc, ficha, marcarSalio, marcarVolvio, marcarNoSalio } from "./internos.js";
 import { cuenta } from "./medicacion.js";
 import { tomaPorHora } from "../logic/fechas.js";
 import { pendientesMensualidad } from "./mensual.js";
@@ -23,13 +23,17 @@ export function vistaHoy(cont, { ir }) {
   const salen = [], vuelven = [];
   lis.forEach(({ i, c }) => c.evs.forEach(e => {
     const ds = days(hoy, e.d), dv = days(hoy, e.v);
-    if (ds >= 0 && ds <= 7 && !c.afuera) salen.push({ i, e, ds });
+    if (ds > 0 && ds <= 7 && !c.afuera && e !== c.pendSal) salen.push({ i, e, ds });
     if (dv >= 0 && dv <= 7 && hoy >= e.d && c.afuera === e) vuelven.push({ i, e, dv });
   }));
+  const paraMarcar = lis.filter(x => x.c.pendSal).sort((a, b) => a.c.pendSal.d - b.c.pendSal.d);
   salen.sort((a, b) => a.ds - b.ds); vuelven.sort((a, b) => a.dv - b.dv);
   const yaTerminaron = lis.filter(x => x.c.terminado).sort((a, b) => a.c.fin - b.c.fin);
   const terminan = lis.filter(x => x.c.finPronto && !x.c.terminado).sort((a, b) => a.c.fin - b.c.fin);
   const cuando = n => n === 0 ? "hoy" : n === 1 ? "mañana" : DIAS[addD(hoy, n).getDay()] + " " + fd(addD(hoy, n)).slice(0, 5);
+  const puedeMarcar = store.puede("editar");
+  const conBotones = (i, txt, ...bs) => h("li", { class: "con-botones" }, h("button", { class: "int", style: { border: 0, padding: "2px 0", background: "none", flex: 1 }, onclick: () => ficha(i) },
+    h("b", null, nombreCorto(i.nombre)), h("span", { class: "spacer" }), h("span", { class: "small mut" }, txt)), puedeMarcar ? bs : null);
   const persona = (i, txt) => h("li", null, h("button", { class: "int", style: { border: 0, padding: "2px 0", background: "none" }, onclick: () => ficha(i) },
     h("b", null, nombreCorto(i.nombre)), h("span", { class: "spacer" }), h("span", { class: "small mut" }, txt)));
 
@@ -80,7 +84,13 @@ export function vistaHoy(cont, { ir }) {
           h("div", null, h("h3", null, (t === "desayuno" || t === "almuerzo" ? "Ahora toca el " : "Ahora toca la ") + tn.toLowerCase()),
             h("div", { class: "mut" }, ct.hechas + " de " + ct.tot + " marcados"), h("div", { class: "small", style: { color: "var(--acc)", fontWeight: 700, marginTop: "4px" } }, "Ir a Medicación ›")))),
       h("div", { class: "card" }, h("h3", null, "🚪 De salida ahora"),
-        afuera.length ? h("ul", { class: "lim" }, afuera.map(({ i, c }) => persona(i, (c.afuera.cont ? "🤝 de contención con " + nombreCorto(c.afuera.de) + " · " : i.cont && i.cont.d === iso(c.afuera.d) && !(i.cont.antes && i.cont.antes <= hIso) ? "con " + nombreCorto(i.cont.nombre) + " · " : "") + "vuelve " + cuando(c.vuelveEn)))) : h("p", { class: "mut" }, "Nadie está de salida.")),
+        afuera.length ? h("ul", { class: "lim" }, afuera.map(({ i, c }) => conBotones(i, (c.afuera.cont ? "🤝 de contención con " + nombreCorto(c.afuera.de) + " · " : i.cont && i.cont.d === iso(c.afuera.d) && !(i.cont.antes && i.cont.antes <= hIso) ? "con " + nombreCorto(i.cont.nombre) + " · " : "") + "vuelve " + cuando(c.vuelveEn),
+          h("button", { class: "btn chico pri", onclick: () => marcarVolvio(i) }, "✔ Ya volvió")))) : h("p", { class: "mut" }, "Nadie está de salida.")),
+      paraMarcar.length ? h("div", { class: "card", style: { borderColor: "var(--acc)" } }, h("h3", null, "🚪 Salen hoy · tocá cuando salga"),
+        h("ul", { class: "lim" }, paraMarcar.map(({ i, c }) => { const dd = days(c.pendSal.d, hoy);
+          return conBotones(i, (dd === 0 ? "hoy" : "era el " + fd(c.pendSal.d).slice(0, 5)) + (i.horaSal ? " · " + i.horaSal : "") + (i.cont && i.cont.d === iso(c.pendSal.d) ? " · 🤝 " + nombreCorto(i.cont.nombre) : ""),
+            h("button", { class: "btn chico pri", onclick: () => marcarSalio(i, c.pendSal) }, "✔ Ya salió"),
+            h("button", { class: "btn chico", onclick: () => marcarNoSalio(i, c.pendSal.d) }, "No salió")); }))) : null,
       h("div", { class: "card" }, h("h3", null, "📅 Salen en los próximos 7 días"),
         salen.length ? h("ul", { class: "lim" }, salen.map(({ i, e, ds }) => persona(i, cuando(ds) + (i.horaSal && ds === days(hoy, e.d) ? " · " + i.horaSal : "") + (i.cont && i.cont.d === iso(e.d) ? " · 🤝 " + nombreCorto(i.cont.nombre) : i.contSal && i.contSal.d === iso(e.d) ? " · de contención con " + nombreCorto(i.contSal.nombre) : "")))) : h("p", { class: "mut" }, "Nadie sale esta semana.")),
       h("div", { class: "card" }, h("h3", null, "🏁 Terminan pronto"),
