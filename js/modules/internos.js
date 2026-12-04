@@ -8,7 +8,7 @@ import { hacer } from "../acciones.js";
 
 let filtro = "todos", texto = "";
 /* Quién está activo y dónde está cada uno: lo decide una sola regla (data/estado.js) */
-import { activos, calc, estadoDe } from "../data/estado.js";
+import { activos, calc, estadoDe, diaCobro, enTratamientoEl } from "../data/estado.js";
 export { activos, calc, estadoDe };
 
 /* Los que entraron antes de usar la app nueva tienen la ficha en papel */
@@ -47,7 +47,7 @@ export function vistaInternos(cont, { sub }) {
       h("h1", null, "Internos"), h("span", { class: "mut" }, lis.length + " en la casa · " + n.Privado + " privados · " + n.MIDES + " MIDES"),
       h("span", { class: "spacer" }),
       admin ? h("button", { class: "btn pri", onclick: () => abrirFicha("", "", true) }, "＋ Interno nuevo") : null,
-      h("button", { class: "btn no-print", onclick: imprimirLista }, "📄 Lista en PDF")),
+      h("button", { class: "btn no-print", onclick: elegirLista }, "📄 Lista en PDF")),
     h("div", { class: "buscar" }, h("input", { type: "text", placeholder: "Buscar por nombre, apellido o cédula", value: texto, oninput: e => { texto = e.target.value; pintarLista(); } })),
     h("div", { class: "chips" }, FILTROS.map(([k, t]) => h("button", { class: "chip" + (filtro === k ? " on" : ""), onclick: () => { filtro = k; cont.replaceChildren(); vistaInternos(cont, { sub: "" }); } }, t))),
     h("div", { id: "lista-int" }));
@@ -422,11 +422,32 @@ function borrarPorError(it, p) {
 }
 
 /* ---------- Lista en PDF (una hoja A4), como la planilla en papel, con los del Destallo al costado ---------- */
-async function imprimirLista() {
+/* Antes de armar la lista, se elige si lleva las «Próximas fechas» al costado (las de la mensualidad, sin decir nada de pagos) */
+function elegirLista() {
+  let con = false; try { con = localStorage.getItem("alas-v2-lista-fechas") === "1"; } catch (e) {}
+  const chk = h("input", { type: "checkbox", checked: con, style: { width: "22px", height: "22px" } });
+  const p = hoja("Lista de residentes en PDF", h("div", null,
+    h("label", { class: "card row", style: { gap: "12px", alignItems: "center", cursor: "pointer" } }, chk,
+      h("span", null, h("b", null, "Agregar «Próximas fechas»"), h("span", { class: "small mut", style: { display: "block" } }, "Al costado, debajo del Destallo: los privados y el día que les toca este mes. No dice nada de pagos."))),
+    h("button", { class: "btn pri", style: { width: "100%", marginTop: "12px" }, onclick: () => {
+      try { localStorage.setItem("alas-v2-lista-fechas", chk.checked ? "1" : "0"); } catch (e) {}
+      p.cerrar(); imprimirLista(chk.checked); } }, "📄 Hacer el PDF")));
+}
+/** Próxima fecha del mes de cada privado (desde hoy, dentro de los próximos 31 días) */
+function proximasFechas() {
+  const hoy = hoy0(), hasta = addD(hoy, 31), out = [];
+  activos().filter(i => i.tipo === "Privado").forEach(i => {
+    for (let k = 0; k <= 1; k++) { const m = new Date(hoy.getFullYear(), hoy.getMonth() + k, 1), d = diaCobro(i, m.getFullYear(), m.getMonth() + 1);
+      if (d >= hoy && d <= hasta && enTratamientoEl(i, d)) { out.push({ i, d }); break; } }
+  });
+  return out.sort((a, b) => a.d - b.d || porIngreso(a.i, b.i));
+}
+async function imprimirLista(conFechas) {
   const lis = activos(), dest = store.lista("internos").filter(x => x.destallo && !x.destallo.hasta).sort((a, b) => a.destallo.desde.localeCompare(b.destallo.desde));
+  const fechas = conFechas ? proximasFechas() : [];
   await hacerPDF("Residentes " + iso(hoy0()) + ".pdf", async doc => {
     const W = 210, H = 297, M = 12, y0 = await encabezado(doc, "RESIDENTES COMUNIDAD 1", fd(hoy0()) + " · " + lis.length + " en la casa (" + lis.filter(i => i.tipo !== "MIDES").length + " privados, " + lis.filter(i => i.tipo === "MIDES").length + " MIDES)");
-    const anchoT = dest.length ? 140 : W - 2 * M, xD = M + anchoT + 4, anchoD = W - M - xD;
+    const anchoT = dest.length || conFechas ? 140 : W - 2 * M, xD = M + anchoT + 4, anchoD = W - M - xD;
     const cols = [["N°", 9], ["Nombre", anchoT - 9 - 30 - 25], ["Cédula", 30], ["Ingreso", 25]];
     const top = y0 + 2, cab = 7, { fila, letra } = ajustar(lis.length, H - M - 8 - top - cab);
     // cabecera
@@ -456,6 +477,21 @@ async function imprimirLista() {
         const y = top + cab + n * f2; doc.setDrawColor(170); doc.rect(xD, y, anchoD, f2);
         doc.setFontSize(l2); doc.text(cortar(doc, d.nombre, anchoD - 3), xD + 1.5, y + f2 * 0.45);
         doc.setFontSize(Math.max(6, l2 - 1.5)); doc.setTextColor(100); doc.text("desde " + fd(parse(d.destallo.desde)), xD + 1.5, y + f2 * 0.85); doc.setTextColor(20);
+      });
+    }
+    // Próximas fechas (si se eligió), debajo del Destallo
+    if (conFechas) {
+      const f2d = dest.length ? Math.min(fila * 1.6, 11, (H - M - top - cab) / dest.length) : 0;
+      const t2 = top + (dest.length ? cab + dest.length * f2d + 6 : 0), libre = H - M - t2 - cab;
+      doc.setFillColor(242, 140, 30); doc.rect(xD, t2, anchoD, cab, "F");
+      doc.setTextColor(255); doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.text("PRÓXIMAS FECHAS", xD + 2, t2 + 4.8);
+      doc.setTextColor(20); doc.setFont("helvetica", "normal");
+      if (!fechas.length) { doc.setFontSize(8); doc.setTextColor(100); doc.text("No hay en los próximos días.", xD + 1.5, t2 + cab + 5); doc.setTextColor(20); }
+      const f3 = Math.min(7, libre / Math.max(fechas.length, 1)), l3 = Math.max(6, Math.min(8.5, f3 * 1.3));
+      fechas.forEach(({ i, d }, n) => {
+        const y = t2 + cab + n * f3; doc.setDrawColor(170); doc.setLineWidth(0.15); doc.rect(xD, y, anchoD, f3);
+        doc.setFontSize(l3); doc.setFont("helvetica", "bold"); doc.text(fd(d).slice(0, 5), xD + 1.5, y + f3 * 0.68);
+        doc.setFont("helvetica", "normal"); doc.text(cortar(doc, i.nombre, anchoD - 14), xD + 12, y + f3 * 0.68);
       });
     }
   });
