@@ -428,17 +428,18 @@ function elegirLista() {
   const chk = h("input", { type: "checkbox", checked: con, style: { width: "22px", height: "22px" } });
   const p = hoja("Lista de residentes en PDF", h("div", null,
     h("label", { class: "card row", style: { gap: "12px", alignItems: "center", cursor: "pointer" } }, chk,
-      h("span", null, h("b", null, "Agregar «Próximas fechas»"), h("span", { class: "small mut", style: { display: "block" } }, "Al costado, debajo del Destallo: los privados y el día que les toca este mes. No dice nada de pagos."))),
+      h("span", null, h("b", null, "Agregar «Próximas fechas»"), h("span", { class: "small mut", style: { display: "block" } }, "Al costado, debajo del Destallo: los privados que les toca de 2 días antes a 2 días después de hoy, con la fecha de cada uno. No dice nada de pagos."))),
     h("button", { class: "btn pri", style: { width: "100%", marginTop: "12px" }, onclick: () => {
       try { localStorage.setItem("alas-v2-lista-fechas", chk.checked ? "1" : "0"); } catch (e) {}
       p.cerrar(); imprimirLista(chk.checked); } }, "📄 Hacer el PDF")));
 }
 /** Próxima fecha del mes de cada privado (desde hoy, dentro de los próximos 31 días) */
+const MARGEN_FECHAS = 2; // días antes y después de hoy
 function proximasFechas() {
-  const hoy = hoy0(), hasta = addD(hoy, 31), out = [];
+  const hoy = hoy0(), desde = addD(hoy, -MARGEN_FECHAS), hasta = addD(hoy, MARGEN_FECHAS), out = [];
   activos().filter(i => i.tipo === "Privado").forEach(i => {
-    for (let k = 0; k <= 1; k++) { const m = new Date(hoy.getFullYear(), hoy.getMonth() + k, 1), d = diaCobro(i, m.getFullYear(), m.getMonth() + 1);
-      if (d >= hoy && d <= hasta && enTratamientoEl(i, d)) { out.push({ i, d }); break; } }
+    for (let k = -1; k <= 1; k++) { const m = new Date(hoy.getFullYear(), hoy.getMonth() + k, 1), d = diaCobro(i, m.getFullYear(), m.getMonth() + 1);
+      if (d >= desde && d <= hasta && enTratamientoEl(i, d)) out.push({ i, d }); }
   });
   return out.sort((a, b) => a.d - b.d || porIngreso(a.i, b.i));
 }
@@ -482,14 +483,16 @@ async function imprimirLista(conFechas) {
     // Próximas fechas (si se eligió), debajo del Destallo
     if (conFechas) {
       const f2d = dest.length ? Math.min(fila * 1.6, 11, (H - M - top - cab) / dest.length) : 0;
-      const t2 = top + (dest.length ? cab + dest.length * f2d + 6 : 0), libre = H - M - t2 - cab;
+      const t2 = top + (dest.length ? cab + dest.length * f2d + 6 : 0), sub = 5, libre = H - M - t2 - cab - sub;
       doc.setFillColor(242, 140, 30); doc.rect(xD, t2, anchoD, cab, "F");
       doc.setTextColor(255); doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.text("PRÓXIMAS FECHAS", xD + 2, t2 + 4.8);
-      doc.setTextColor(20); doc.setFont("helvetica", "normal");
-      if (!fechas.length) { doc.setFontSize(8); doc.setTextColor(100); doc.text("No hay en los próximos días.", xD + 1.5, t2 + cab + 5); doc.setTextColor(20); }
+      doc.setTextColor(60); doc.setFont("helvetica", "normal"); doc.setFontSize(7.5);
+      doc.text("Del " + fd(addD(hoy0(), -MARGEN_FECHAS)).slice(0, 5) + " al " + fd(addD(hoy0(), MARGEN_FECHAS)).slice(0, 5), xD + 1.5, t2 + cab + 3.6);
+      doc.setTextColor(20);
+      if (!fechas.length) { doc.setFontSize(8); doc.setTextColor(100); doc.text("Nadie en estos días.", xD + 1.5, t2 + cab + sub + 5); doc.setTextColor(20); }
       const f3 = Math.min(7, libre / Math.max(fechas.length, 1)), l3 = Math.max(6, Math.min(8.5, f3 * 1.3));
       fechas.forEach(({ i, d }, n) => {
-        const y = t2 + cab + n * f3; doc.setDrawColor(170); doc.setLineWidth(0.15); doc.rect(xD, y, anchoD, f3);
+        const y = t2 + cab + sub + n * f3; doc.setDrawColor(170); doc.setLineWidth(0.15); doc.rect(xD, y, anchoD, f3);
         doc.setFontSize(l3); doc.setFont("helvetica", "bold"); doc.text(fd(d).slice(0, 5), xD + 1.5, y + f3 * 0.68);
         doc.setFont("helvetica", "normal"); doc.text(cortar(doc, i.nombre, anchoD - 14), xD + 12, y + f3 * 0.68);
       });
