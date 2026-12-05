@@ -136,3 +136,35 @@ function copiarDatosDePrueba() {
   Logger.log(JSON.stringify(res));
   return res;
 }
+
+/* ---------- Copia limpia: guarda una copia de la base nueva en Drive, vacía los datos y copia todo de nuevo ----------
+   Solo toca la base NUEVA. Usuarios, ajustes, dispositivos, «no juntar», papelera y borradores no se tocan.
+   Las planillas de la app actual se LEEN con permiso de solo lectura. */
+const COLS_COPIA = ["internos", "entregas", "cuartos", "rotaciones", "bitacora", "tareas", "registro", "fichas", "mensualidad", "turnos", "productos", "movimientos"];
+function nombresDocs_(col) {
+  const out = []; let tok = "";
+  do {
+    const r = UrlFetchApp.fetch("https://firestore.googleapis.com/v1/projects/" + PROYECTO + "/databases/(default)/documents/" + col + "?pageSize=300&mask.fieldPaths=__x" + (tok ? "&pageToken=" + tok : ""),
+      { headers: { Authorization: "Bearer " + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+    if (r.getResponseCode() !== 200) throw new Error("listar " + col + ": " + r.getContentText().slice(0, 200));
+    const j = JSON.parse(r.getContentText()); (j.documents || []).forEach(d => out.push(d.name)); tok = j.nextPageToken || "";
+  } while (tok);
+  return out;
+}
+function vaciar_(col) {
+  const nombres = nombresDocs_(col);
+  for (let i = 0; i < nombres.length; i += 400) {
+    const r = UrlFetchApp.fetch("https://firestore.googleapis.com/v1/projects/" + PROYECTO + "/databases/(default)/documents:commit", { method: "post", contentType: "application/json", muteHttpExceptions: true,
+      headers: { Authorization: "Bearer " + ScriptApp.getOAuthToken() }, payload: JSON.stringify({ writes: nombres.slice(i, i + 400).map(n => ({ delete: n })) }) });
+    if (r.getResponseCode() !== 200) throw new Error("vaciar " + col + ": " + r.getContentText().slice(0, 300));
+  }
+  return nombres.length;
+}
+function copiaLimpia() {
+  copiaSemanal();                                   // 1) respaldo de la base nueva en Drive («Copias Alas v2»)
+  const antes = {}; COLS_COPIA.forEach(c => antes[c] = vaciar_(c));   // 2) vacía solo los datos
+  const res = copiarDatosDePrueba();                // 3) copia todo de la app actual (solo lectura)
+  let fotos = 0; try { fotos = copiarFotos(); } catch (e) { Logger.log("fotos: " + e); }
+  Logger.log("COPIA LIMPIA · borrados " + JSON.stringify(antes) + " · copiados " + JSON.stringify(res) + " · fotos " + fotos);
+  return { antes, res, fotos };
+}
