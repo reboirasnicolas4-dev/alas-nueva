@@ -8,7 +8,7 @@ import { hacer } from "../acciones.js";
 
 let filtro = "todos", texto = "";
 /* Quién está activo y dónde está cada uno: lo decide una sola regla (data/estado.js) */
-import { activos, calc, estadoDe, diaCobro, enTratamientoEl } from "../data/estado.js";
+import { activos, calc, estadoDe, diaCobro, pagaEl } from "../data/estado.js";
 export { activos, calc, estadoDe };
 
 /* Los que entraron antes de usar la app nueva tienen la ficha en papel */
@@ -437,9 +437,9 @@ function elegirLista() {
 const MARGEN_FECHAS = 2; // días antes y después de hoy
 function proximasFechas() {
   const hoy = hoy0(), desde = addD(hoy, -MARGEN_FECHAS), hasta = addD(hoy, MARGEN_FECHAS), out = [];
-  activos().filter(i => i.tipo === "Privado").forEach(i => {
+  store.lista("internos").filter(i => i.tipo !== "MIDES" && (i.estado === "activo" || (i.destallo && !i.destallo.hasta))).forEach(i => {
     for (let k = -1; k <= 1; k++) { const m = new Date(hoy.getFullYear(), hoy.getMonth() + k, 1), d = diaCobro(i, m.getFullYear(), m.getMonth() + 1);
-      if (d >= desde && d <= hasta && enTratamientoEl(i, d)) out.push({ i, d }); }
+      if (d >= desde && d <= hasta && pagaEl(i, d)) out.push({ i, d }); }
   });
   return out.sort((a, b) => a.d - b.d || porIngreso(a.i, b.i));
 }

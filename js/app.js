@@ -11,7 +11,7 @@ import { vistaBitacora } from "./modules/bitacora.js";
 import { proteger } from "./bloqueo.js";
 import { celularPrimero, esCelular } from "./movil.js";
 
-export const VERSION = "1.2.7";
+export const VERSION = "1.2.8";
 
 // Módulos de la app. Los que tienen "pronto" se construyen en las próximas etapas.
 const MODULOS = [

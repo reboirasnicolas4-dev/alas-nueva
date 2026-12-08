@@ -21,13 +21,30 @@ test("medicación: nunca egresados ni Destallo", () => {
   assert.equal(E.estadoDe(it).donde, "destallo");
   it.estado = "activo"; delete it.destallo;
 });
-test("mensualidad: la regla única da lo mismo que la regla vieja", () => {
+test("mensualidad: los que no son del Destallo, igual que la regla vieja", () => {
   const r = store.ajustes();
   for (const m of ["2026-10", "2026-11", "2026-12", "2027-01", "2027-03"]) {
     const [y, mm] = m.split("-").map(Number), ini = new Date(y, mm - 1, 1), fin = new Date(y, mm, 0);
     const dc = i => new Date(y, mm - 1, Math.min(parse(i.ingreso).getDate(), fin.getDate()));
     const viejo = store.lista("internos").filter(i => parse(i.ingreso) <= fin && (i.estado === "activo" || (i.egreso && parse(i.egreso.fecha) >= ini))).sort(porIngreso)
       .filter(i => { const c = dc(i), f = addM(parse(i.ingreso), mesesDe(i, r)); if (parse(i.ingreso) > c || c >= f) return false; if (i.estado === "activo") return true; return !!store.buscar("mensualidad", m + "|" + i.id); }).map(i => i.id);
-    assert.deepEqual(E.paganEnMes(m).map(i => i.id), viejo, m);
+    const nuevo = E.paganEnMes(m).filter(i => !E.esDestalloEnMes(i, y, mm)).map(i => i.id);
+    assert.deepEqual(nuevo, viejo, m);
   }
+});
+test("mensualidad: los privados del Destallo pagan mientras están en el Destallo", () => {
+  const it = { id: "dz", nombre: "Destallo Prueba", ingreso: "2026-01-10", tipo: "Privado", estado: "egresado", meds: {}, destallo: { desde: "2026-10-10" } };
+  const busca = m => E.paganEnMes(m).some(i => i.id === "dz");
+  store.guardar("internos", it);
+  assert.ok(!busca("2026-01") && !E.esDestalloEnMes(it, 2026, 9), "antes del Destallo no es Destallo");
+  assert.ok(busca("2026-10") && busca("2026-11") && busca("2027-02"), "en el Destallo sí");
+  assert.ok(E.esDestalloEnMes(it, 2026, 11));
+  store.guardar("internos", { ...it, destallo: { desde: "2026-10-10", hasta: "2026-12-05" } });
+  assert.ok(!busca("2026-12"), "terminó el 5/12: en diciembre ya no");
+  store.guardar("mensualidad", { id: "2026-11|dz", mes: "2026-11", internoId: "dz" });
+  assert.ok(busca("2026-11"), "noviembre queda como constancia si pagó");
+  store.borrar("mensualidad", "2026-11|dz");
+  store.guardar("internos", { ...it, tipo: "MIDES", destallo: { desde: "2026-10-10" } });
+  assert.ok(!busca("2026-11"), "MIDES del Destallo no");
+  store.borrar("internos", "dz");
 });

@@ -1,6 +1,6 @@
 import { h, toast, MESES, TOMAS } from "../ui.js";
 import * as store from "../data/store.js";
-import { paganEnMes, diaCobro } from "../data/estado.js";
+import { paganEnMes, diaCobro, esDestalloEnMes } from "../data/estado.js";
 import { hoy0, iso, parse, porIngreso, calcular, addM, mesesDe } from "../logic/fechas.js";
 
 let mesSel = null;
@@ -13,7 +13,7 @@ const internosDelMes = m => { const [y, mm] = m.split("-").map(Number), ini = ne
 let grupo = "Privado";
 /* Quiénes pagan en el mes: solo los que están haciendo el tratamiento el día que les toca.
    - Ya había ingresado ese día y el tratamiento todavía no terminó (los 9 meses).
-   - No están los egresados ni los del Destallo.
+   - No están los egresados. Los privados del Destallo sí (pagan mientras están en el Destallo).
    - En meses que ya pasaron se ve también a quien pagó y después se fue (queda la constancia). */
 const quienesPagan = m => paganEnMes(m);   // la regla está en data/estado.js
 function estado(i, y, mm, t) {
@@ -60,7 +60,7 @@ export function mensualidad(cont) {
           else store.borrar("mensualidad", m + "|" + i.id, { accion: "Mensualidad destildada", detalle: i.nombre + " (" + nombreMes(m) + ")", internoId: i.id });
           toast("Guardado"); redibujar(); } }),
         h("div", { class: "dia" }, c.getDate(), h("small", null, MESES[c.getMonth()].slice(0, 3))),
-        h("div", null, h("div", { class: "nom" }, i.nombre),
+        h("div", null, h("div", { class: "nom" }, i.nombre, esDestalloEnMes(i, y, mm) ? h("span", { class: "small mut" }, " · Destallo") : null),
           h("div", { class: "det " + e.cls }, e.txt)));
     })));
 }
@@ -94,7 +94,7 @@ export function planilla(cont) {
 /* Para la pantalla Hoy: a quién le toca la mensualidad este mes y no pagó (hoy, atrasados, próximos 3 días) */
 export function pendientesMensualidad() {
   const hoy = hoy0(), m = mesDe(hoy), [y, mm] = m.split("-").map(Number);
-  return quienesPagan(m).filter(i => i.estado === "activo").map(i => {
+  return quienesPagan(m).filter(i => i.estado === "activo" || (i.destallo && !i.destallo.hasta)).map(i => {
     const d = Math.round((diaCobro(i, y, mm) - hoy) / 864e5);
     return { i, d, mides: i.tipo === "MIDES", pago: !!store.buscar("mensualidad", m + "|" + i.id) };
   }).filter(x => !x.pago && x.d <= 3).sort((a, b) => a.d - b.d);

@@ -6,7 +6,8 @@
 
    Reglas de Alas de Libertad:
    - En tratamiento: estado "activo". Egresados y los del Destallo no son activos.
-   - Del Destallo: no ocupan cama ni reciben medicación ni pagan.
+   - Del Destallo: no ocupan cama ni reciben medicación. Los privados del Destallo
+     SÍ pagan la mensualidad (el mismo día de su ingreso), mientras están en el Destallo.
    - De salida: solo si tocaron «Ya salió»; vuelve al tocar «Ya volvió»
      (o cuando pasa el día de vuelta). De contención: igual que una salida.
    - «Otra chacra»: siguen en tratamiento pero no ocupan cama en los cuartos.
@@ -55,11 +56,22 @@ export const diaCobro = (i, y, mm) => new Date(y, mm - 1, Math.min(parse(i.ingre
 export const enTratamientoEl = (i, dia) => parse(i.ingreso) <= dia && dia < addM(parse(i.ingreso), mesesDe(i, store.ajustes()));
 /** Quiénes pagan (o cumplen fecha MIDES) en el mes "aaaa-mm".
  *  Los que ya se fueron solo aparecen si quedó anotado que pagaron ese mes (como constancia). */
+/** Está en el Destallo en algún momento del mes y le toca pagar (privados): empezó antes de que termine el mes
+ *  y no terminó antes de su día de cobro */
+export const pagaDestalloEl = (i, dia) => { const d = i.destallo;
+  if (!d || !d.desde || i.tipo === "MIDES") return false;
+  const finMes = new Date(dia.getFullYear(), dia.getMonth() + 1, 0);
+  return parse(d.desde) <= finMes && (!d.hasta || parse(d.hasta) > dia); };
+/** Le toca pagar (o cumplir fecha MIDES) en su día de cobro: en tratamiento, o privado en el Destallo */
+export const pagaEl = (i, dia) => enTratamientoEl(i, dia) || pagaDestalloEl(i, dia);
 export function paganEnMes(m) {
   const [y, mm] = m.split("-").map(Number), fin = new Date(y, mm, 0);
   return store.lista("internos").filter(i => parse(i.ingreso) <= fin).filter(i => {
-    if (!enTratamientoEl(i, diaCobro(i, y, mm))) return false;
-    if (i.estado === "activo") return true;
-    return !!store.buscar("mensualidad", m + "|" + i.id);
+    const dc = diaCobro(i, y, mm), pagado = () => !!store.buscar("mensualidad", m + "|" + i.id);
+    if (enTratamientoEl(i, dc)) return i.estado === "activo" || pagado();
+    if (pagaDestalloEl(i, dc)) return !i.destallo.hasta || pagado();
+    return false;
   }).sort(porIngreso);
 }
+/** Es del Destallo ese mes (para mostrarlo en la lista) */
+export const esDestalloEnMes = (i, y, mm) => !enTratamientoEl(i, diaCobro(i, y, mm)) && pagaDestalloEl(i, diaCobro(i, y, mm));
