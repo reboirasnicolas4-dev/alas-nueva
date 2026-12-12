@@ -67,7 +67,7 @@ export const numSalida = (ing, s, r = DEFAULT_REGLAS) => Math.max(1, fullM(ing, 
 /** Interno: { ingreso, salio?, vuelve?, salioConf?, noSalio? } (fechas ISO).
  *  Devuelve los mismos datos que la columna de la app actual. */
 export function calcular(it, hoy, r = DEFAULT_REGLAS) {
-  const ing = parse(it.ingreso), fin = addM(ing, mesesDe(it, r));
+  const ing = parse(it.ingreso), ini = inicioTrat(it), fin = addM(ini, mesesDe(it, r));
   const skip = it.noSalio ? +parse(it.noSalio) : null;
   let man = it.salio && it.vuelve ? { n: numSalida(ing, parse(it.salio), r), d: parse(it.salio), v: parse(it.vuelve), man: true, conf: !!it.salioConf && it.salioConf === it.salio } : null;
   if (man && !man.conf && +man.d === skip) man = null;                 // «No salió» también vale para una salida puesta a mano
@@ -93,6 +93,7 @@ export function calcular(it, hoy, r = DEFAULT_REGLAS) {
   return {
     ing, fin, evs, afuera, vuelveEn, pendSal: afuera ? null : pendSal,
     lleva: ing > hoy ? "Aún no ingresa" : span(ing, hoy),
+    limpio: +ini < +ing && ing <= hoy ? span(ini, hoy) : null,   // viene de otra comunidad: tiempo limpio total
     falta: fin <= hoy ? "Cumplido" : span(hoy, fin),
     terminado: fin <= hoy,
     sal: sal ? sal.d : null, salNum: sal ? sal.n : null,
@@ -102,6 +103,11 @@ export function calcular(it, hoy, r = DEFAULT_REGLAS) {
     saleHoyPendiente: !!sal && +sal.d === +hoy && !sal.conf
   };
 }
+
+/** Desde cuándo se cuenta su tratamiento: el día que entró, o «Limpio desde» si viene de otra comunidad */
+export const inicioTrat = it => it && it.limpioDesde && parse(it.limpioDesde) < parse(it.ingreso) ? parse(it.limpioDesde) : parse(it.ingreso);
+/** Día en que cumple el tiempo de tratamiento */
+export const finTrat = (it, r = DEFAULT_REGLAS) => addM(inicioTrat(it), mesesDe(it, r));
 
 /** Meses de tratamiento de este interno: los que decidió el equipo (reingresos) o los de siempre */
 export const mesesDe = (it, r = DEFAULT_REGLAS) => Number(it && it.mesesTrat) > 0 ? Number(it.mesesTrat) : r.mesesTratamiento;

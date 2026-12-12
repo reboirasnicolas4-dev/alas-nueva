@@ -27,7 +27,7 @@ test("mensualidad: los que no son del Destallo, igual que la regla vieja", () =>
     const [y, mm] = m.split("-").map(Number), ini = new Date(y, mm - 1, 1), fin = new Date(y, mm, 0);
     const dc = i => new Date(y, mm - 1, Math.min(parse(i.ingreso).getDate(), fin.getDate()));
     const viejo = store.lista("internos").filter(i => parse(i.ingreso) <= fin && (i.estado === "activo" || (i.egreso && parse(i.egreso.fecha) >= ini))).sort(porIngreso)
-      .filter(i => { const c = dc(i), f = addM(parse(i.ingreso), mesesDe(i, r)); if (parse(i.ingreso) > c || c >= f) return false; if (i.estado === "activo") return true; return !!store.buscar("mensualidad", m + "|" + i.id); }).map(i => i.id);
+      .filter(i => { const c = dc(i), f = addM(parse(i.ingreso), mesesDe(i, r)); if (parse(i.ingreso) > c || (c >= f && i.estado !== "activo")) return false; if (i.estado === "activo") return true; return !!store.buscar("mensualidad", m + "|" + i.id); }).map(i => i.id);
     const nuevo = E.paganEnMes(m).filter(i => !E.esDestalloEnMes(i, y, mm)).map(i => i.id);
     assert.deepEqual(nuevo, viejo, m);
   }
@@ -47,4 +47,16 @@ test("mensualidad: los privados del Destallo pagan mientras están en el Destall
   store.guardar("internos", { ...it, tipo: "MIDES", destallo: { desde: "2026-10-10" } });
   assert.ok(!busca("2026-11"), "MIDES del Destallo no");
   store.borrar("internos", "dz");
+});
+
+test("viene de otra comunidad: «Limpio desde» adelanta el fin; salidas desde que entró acá", () => {
+  const r = store.ajustes(), base = { id: "pz", nombre: "Paolo Prueba", ingreso: "2026-07-04", tipo: "Privado", estado: "activo", meds: {} };
+  const sin = calcular(base, parse("2026-12-04"), r), con = calcular({ ...base, limpioDesde: "2026-03-04" }, parse("2026-12-04"), r);
+  assert.equal(+sin.fin, +parse("2027-04-04"));
+  assert.equal(+con.fin, +parse("2026-12-04")); assert.ok(con.terminado && !sin.terminado);
+  assert.ok(con.limpio && con.limpio.startsWith("9 meses"), con.limpio);
+  assert.equal(+calcular({ ...base, limpioDesde: "2026-03-04" }, parse("2026-08-01"), r).evs[0].d, +sin.evs[0].d, "primera salida igual: cuenta desde que entró acá");
+  store.guardar("internos", { ...base, limpioDesde: "2026-03-04" });
+  assert.ok(E.paganEnMes("2027-01").some(i => i.id === "pz"), "sigue activo sin el alta: sigue pagando");
+  store.borrar("internos", "pz");
 });

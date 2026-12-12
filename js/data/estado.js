@@ -12,10 +12,12 @@
      (o cuando pasa el día de vuelta). De contención: igual que una salida.
    - «Otra chacra»: siguen en tratamiento pero no ocupan cama en los cuartos.
    - Mensualidad (Privados) y aviso MIDES: el mismo día de su ingreso cada mes,
-     solo mientras está haciendo el tratamiento ese día.
+     mientras está en la casa (aunque ya cumplió el tiempo, hasta que le den el alta).
+   - Viene de otra comunidad: «Limpio desde» adelanta el fin del tratamiento;
+     las salidas y la mensualidad se cuentan desde que entró acá.
    ========================================================================== */
 import * as store from "./store.js";
-import { calcular, hoy0, parse, addM, mesesDe, porIngreso } from "../logic/fechas.js";
+import { calcular, hoy0, parse, finTrat, porIngreso } from "../logic/fechas.js";
 import { lugarDe } from "../logic/cuartos.js";
 
 /** Los que están haciendo el tratamiento (ordenados: el que más tiempo lleva primero) */
@@ -52,8 +54,9 @@ export const sigueEnTratamiento = id => { const i = store.buscar("internos", id)
 /* ---------- Mensualidad / MIDES ---------- */
 /** Día del mes en que le toca (si entró el 31 y el mes tiene 30, le toca el 30) */
 export const diaCobro = (i, y, mm) => new Date(y, mm - 1, Math.min(parse(i.ingreso).getDate(), new Date(y, mm, 0).getDate()));
-/** Estaba haciendo el tratamiento ese día (ya había entrado y no terminó los meses que le tocan) */
-export const enTratamientoEl = (i, dia) => parse(i.ingreso) <= dia && dia < addM(parse(i.ingreso), mesesDe(i, store.ajustes()));
+/** Estaba haciendo el tratamiento ese día: ya había entrado y no cumplió el tiempo.
+ *  Si sigue activo después de cumplir el tiempo (todavía no le dieron el alta), sigue en la casa y sigue pagando. */
+export const enTratamientoEl = (i, dia) => parse(i.ingreso) <= dia && (i.estado === "activo" || dia < finTrat(i, store.ajustes()));
 /** Quiénes pagan (o cumplen fecha MIDES) en el mes "aaaa-mm".
  *  Los que ya se fueron solo aparecen si quedó anotado que pagaron ese mes (como constancia). */
 /** Está en el Destallo en algún momento del mes y le toca pagar (privados): empezó antes de que termine el mes

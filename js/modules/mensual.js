@@ -12,7 +12,7 @@ const internosDelMes = m => { const [y, mm] = m.split("-").map(Number), ini = ne
 /* ---------- Mensualidad: Privados y MIDES, se cobra el mismo día del ingreso cada mes ---------- */
 let grupo = "Privado";
 /* Quiénes pagan en el mes: solo los que están haciendo el tratamiento el día que les toca.
-   - Ya había ingresado ese día y el tratamiento todavía no terminó (los 9 meses).
+   - Ya había ingresado ese día y sigue en la casa (aunque ya cumplió el tiempo, hasta que le den el alta).
    - No están los egresados. Los privados del Destallo sí (pagan mientras están en el Destallo).
    - En meses que ya pasaron se ve también a quien pagó y después se fue (queda la constancia). */
 const quienesPagan = m => paganEnMes(m);   // la regla está en data/estado.js

@@ -67,7 +67,7 @@ export function vistaInternos(cont, { sub }) {
         h("thead", null, h("tr", null, ["", "Nombre", "Ingreso ▲", "Lleva", "Le falta", "Finalización", "Próxima salida", "Falta para salir", "Vuelve en", "Tipo"].map(t => h("th", null, t)))),
         h("tbody", null, vis.map(({ i, c }) => h("tr", { onclick: () => ficha(i) },
           h("td", null, avatar(i)), h("td", null, h("b", null, i.nombre)), h("td", { class: "num" }, fd(c.ing)), h("td", null, c.lleva), h("td", null, c.falta),
-          h("td", { class: "num" }, h("span", { class: c.finPronto || c.terminado ? "amarillo" : "" }, fd(c.fin) + (c.terminado ? " · terminó" : ""))),
+          h("td", { class: "num" }, h("span", { class: c.finPronto || c.terminado ? "amarillo" : "" }, fd(c.fin) + (c.terminado ? " · falta el alta" : ""))),
           h("td", { class: "num" }, c.sal ? h("span", { class: c.salPronto ? "amarillo" : "" }, fd(c.sal)) : "—"),
           h("td", null, h("span", { class: c.salPronto ? "amarillo" : "" }, c.salTxt)),
           h("td", null, c.vuelveEn == null ? "" : c.vuelveEn === 0 ? "Hoy" : c.vuelveEn + (c.vuelveEn === 1 ? " día" : " días")),
@@ -75,11 +75,11 @@ export function vistaInternos(cont, { sub }) {
     } else {
       caja.append(h("div", { class: "lista" }, vis.map(({ i, c }) => h("button", { class: "int", onclick: () => ficha(i) }, avatar(i),
         h("div", null, h("div", { class: "nom" }, i.nombre, " ", h("span", { class: "tag " + (i.tipo === "MIDES" ? "mides" : "priv") }, i.tipo)),
-          h("div", { class: "det" }, "Lleva " + c.lleva + " · le falta " + c.falta)),
+          h("div", { class: "det" }, c.terminado && i.sigueMotivo ? "Sigue: " + i.sigueMotivo : "Lleva " + c.lleva + " · le falta " + c.falta)),
         h("div", { class: "der" },
           c.afuera ? h("div", null, "🚪 vuelve " + (c.vuelveEn === 0 ? "hoy" : "en " + c.vuelveEn + " d")) :
             c.sal ? h("div", null, h("span", { class: c.salPronto ? "amarillo" : "" }, "Sale " + fd(c.sal).slice(0, 5))) : null,
-          h("div", { class: "mut" }, h("span", { class: c.finPronto || c.terminado ? "amarillo" : "" }, (c.terminado ? "Terminó el " : "Fin ") + fd(c.fin))))))));
+          h("div", { class: "mut" }, h("span", { class: c.finPronto || c.terminado ? "amarillo" : "" }, (c.terminado ? "Cumplió el " + fd(c.fin).slice(0, 5) + " · falta el alta" : "Fin " + fd(c.fin)))))))));
     }
   }
 }
@@ -104,9 +104,11 @@ export function ficha(it, pest = "datos") {
       h("dt", null, "Ingreso"), h("dd", null, fd(c.ing)),
       h("dt", null, "Tratamiento"), h("dd", null, mesesDe(it, store.ajustes()) + " meses" + (Number(it.mesesTrat) > 0 ? " (lo decidió el equipo)" : "")),
       ...(it.estado === "activo" ? [
-        h("dt", null, "Lleva"), h("dd", null, c.lleva),
+        h("dt", null, c.limpio ? "En Alas" : "Lleva"), h("dd", null, c.lleva),
+        ...(c.limpio ? [h("dt", null, "Limpio"), h("dd", null, c.limpio + " (desde " + fd(parse(it.limpioDesde)) + ", otra comunidad)")] : []),
         h("dt", null, "Le falta"), h("dd", null, c.falta),
-        h("dt", null, "Finaliza"), h("dd", null, h("span", { class: c.finPronto || c.terminado ? "amarillo" : "" }, fd(c.fin) + (c.terminado ? " · terminó" : ""))),
+        h("dt", null, "Finaliza"), h("dd", null, h("span", { class: c.finPronto || c.terminado ? "amarillo" : "" }, fd(c.fin) + (c.terminado ? " · cumplió el tiempo, falta el alta" : ""))),
+        ...(c.terminado && it.sigueMotivo ? [h("dt", null, "Sigue porque"), h("dd", null, it.sigueMotivo)] : []),
         h("dt", null, "Próxima salida"), h("dd", null, c.sal ? fd(c.sal) + " (" + c.salTxt + ")" : c.salTxt),
         ...(() => { const cu = store.buscar("cuartos", it.id), l = lugarDe(cu);
           return [h("dt", null, "Duerme en"), h("dd", null, l === "tropilla" ? "Tropilla" : l === "fuera" ? "Otra chacra" : l ? "Cuarto " + l : "Sin cama"),
@@ -213,13 +215,16 @@ export function formInterno(it) {
   if (!it) { abrirFicha("", "", true); return; }
   const f = h("form", { onsubmit: e => { e.preventDefault();
     const nombre = f.elements.nombre.value.trim(); if (!nombre) return;
-    const antes = [it.nombre, it.cedula, it.ingreso, it.tipo].join("|"), mesesAntes = it.mesesTrat || "";
-    Object.assign(it, { nombre, cedula: f.elements.cedula.value.trim(), ingreso: f.elements.ingreso.value, tipo: f.elements.tipo.value, mesesTrat: f.elements.meses.value });
+    const limpio = f.elements.limpio.value;
+    if (limpio && limpio >= f.elements.ingreso.value) { toast("«Limpio desde» tiene que ser antes de la fecha de ingreso"); return; }
+    const antes = [it.nombre, it.cedula, it.ingreso, it.tipo].join("|"), otrosAntes = [it.mesesTrat || "", it.limpioDesde || "", it.sigueMotivo || ""].join("|");
+    Object.assign(it, { nombre, cedula: f.elements.cedula.value.trim(), ingreso: f.elements.ingreso.value, tipo: f.elements.tipo.value, mesesTrat: f.elements.meses.value,
+      limpioDesde: limpio, sigueMotivo: f.elements.sigue.value.trim() });
     const cambioFicha = antes !== [it.nombre, it.cedula, it.ingreso, it.tipo].join("|");
-    if (!cambioFicha && mesesAntes === it.mesesTrat) { p.cerrar(); return; }
+    if (!cambioFicha && otrosAntes === [it.mesesTrat || "", it.limpioDesde || "", it.sigueMotivo || ""].join("|")) { p.cerrar(); return; }
     if (cambioFicha) corregirFicha(it);
     store.guardar("internos", it, { accion: "Cambió datos", detalle: nombre, internoId: it.id });
-    toast(cambioFicha ? "Datos guardados (también en su ficha de ingreso)" : "Duración del tratamiento guardada"); p.cerrar(); } },
+    toast(cambioFicha ? "Datos guardados (también en su ficha de ingreso)" : "Guardado"); p.cerrar(); } },
     h("p", { class: "small mut" }, "Lo que cambies acá se corrige también en su ficha de ingreso."),
     campo("Nombre y apellido", h("input", { type: "text", name: "nombre", value: it.nombre, required: true, autocomplete: "off" })),
     campo("Cédula", h("input", { type: "text", name: "cedula", value: it.cedula, placeholder: "1.234.567-8", autocomplete: "off" })),
@@ -228,6 +233,10 @@ export function formInterno(it) {
     campo("Duración del tratamiento", h("select", { name: "meses" },
       h("option", { value: "" }, "La de siempre (" + store.ajustes().mesesTratamiento + " meses)"),
       Array.from({ length: 12 }, (_, k) => h("option", { value: String(k + 1), selected: String(it.mesesTrat || "") === String(k + 1) }, (k + 1) + (k ? " meses" : " mes") + " (la decide el equipo)")))),
+    h("details", { open: !!(it.limpioDesde || it.sigueMotivo) }, h("summary", { class: "small" }, "Viene de otra comunidad / sigue sin el alta"),
+      campo("Limpio desde (si viene de otra comunidad)", h("input", { type: "date", name: "limpio", value: it.limpioDesde || "" })),
+      h("p", { class: "small mut" }, "Su tiempo de tratamiento se cuenta desde esa fecha. Las salidas y la mensualidad se siguen contando desde que entró acá."),
+      campo("Por qué sigue (si ya cumplió el tiempo)", h("input", { type: "text", name: "sigue", value: it.sigueMotivo || "", placeholder: "Ej.: no terminó los 12 pasos", autocomplete: "off" }))),
     h("button", { class: "btn pri", style: { width: "100%", marginTop: "8px" } }, "Guardar"));
   const p = hoja("Cambiar datos", f);
 }
