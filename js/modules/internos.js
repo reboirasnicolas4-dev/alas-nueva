@@ -79,7 +79,7 @@ export function vistaInternos(cont, { sub }) {
         h("div", { class: "der" },
           c.afuera ? h("div", null, "🚪 vuelve " + (c.vuelveEn === 0 ? "hoy" : "en " + c.vuelveEn + " d")) :
             c.sal ? h("div", null, h("span", { class: c.salPronto ? "amarillo" : "" }, "Sale " + fd(c.sal).slice(0, 5))) : null,
-          h("div", { class: "mut" }, h("span", { class: c.finPronto || c.terminado ? "amarillo" : "" }, (c.terminado ? "Cumplió el " + fd(c.fin).slice(0, 5) + " · falta el alta" : "Fin " + fd(c.fin)))))))));
+          h("div", { class: "mut" }, h("span", { class: c.finPronto || c.terminado ? "amarillo" : "" }, (c.terminado ? "Falta el alta" : "Fin " + fd(c.fin)))))))));
     }
   }
 }
