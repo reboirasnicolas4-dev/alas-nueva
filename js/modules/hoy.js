@@ -64,15 +64,15 @@ export function vistaHoy(cont, { ir }) {
   const pct = ct.tot ? ct.hechas / ct.tot : 0;
   cont.append(
     h("p", { class: "mut", style: { margin: "0 0 2px" } }, "Hola, " + u.nombre.split(" ")[0]),
-    h("div", { class: "row", style: { marginBottom: "14px", alignItems: "center" } }, h("h1", { style: { margin: 0, flex: 1 } }, fechaLarga(hoy)),
-      h("button", { class: "btn chico", onclick: () => ir("mas", "guardia") }, "📋 Pase de guardia")),
+    h("h1", { style: { marginBottom: "10px" } }, fechaLarga(hoy)),
+    h("button", { class: "banner pase-btn", onclick: () => ir("mas", "guardia") }, h("b", null, "📋 Pase de guardia"), h("span", { class: "small mut" }, " · lo que pasó desde el viernes y lo que viene ›")),
     store.esDueno() && store.lista("usuarios").some(x => x.rol === "Pendiente") ? h("button", { class: "banner", style: { width: "100%", textAlign: "left", cursor: "pointer" }, onclick: () => ir("mas", "usuarios") },
       "👤 Hay " + store.lista("usuarios").filter(x => x.rol === "Pendiente").length + " pedido(s) de usuario esperando tu aprobación ›") : null,
     yaTerminaron.length ? h("div", { class: "banner", style: { borderColor: "var(--warn)" } }, h("b", null, "🏁 Ya cumplieron el tiempo y siguen como activos: "),
       yaTerminaron.map(({ i, c }) => nombreCorto(i.nombre) + " (" + fd(c.fin) + ")").join(", "), ". Si ya se fueron, dales el egreso; si siguen, anotá por qué en «Cambiar datos».") : null,
     !lis.length && store.enModo() === "nube" ? h("div", { class: "banner" }, "Todavía no hay internos en la base nueva. Los datos reales se pasan solo cuando vos lo autorices.") : null,
     h("div", { class: "kpis" },
-      h("div", { class: "kpi" }, h("b", null, lis.length), h("span", null, "en la casa")),
+      h("div", { class: "kpi" }, h("b", null, lis.length - afuera.length), h("span", null, "en la casa")),
       h("div", { class: "kpi" }, h("b", null, afuera.length), h("span", null, "de salida")),
       h("div", { class: "kpi" }, h("b", null, salen.filter(x => x.ds <= 1).length), h("span", null, "salen hoy o mañana")),
       h("div", { class: "kpi" }, h("b", null, terminan.length), h("span", null, "terminan en 10 días"))),
