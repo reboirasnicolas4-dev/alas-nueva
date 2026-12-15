@@ -43,20 +43,27 @@ const ISO_ = d => Utilities.formatDate(d, ZONA, "yyyy-MM-dd");
 const ADD_D = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 function addM_(d, n) { const t = new Date(d.getFullYear(), d.getMonth() + n, 1), last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate(); return new Date(t.getFullYear(), t.getMonth(), Math.min(d.getDate(), last)); }
 function fullM_(a, b) { let m = (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth(); if (addM_(a, m) > b) m--; return m; }
+/* Igual que la app: los meses se cuentan desde «Limpio desde» (si viene de otra comunidad); las salidas, desde que entró acá.
+   Una salida solo cuenta como «está afuera» si tocaron «Ya salió», y termina al tocar «Ya volvió». */
 function salidas_(it, r) {
-  const ing = P_(it.ingreso), fin = addM_(ing, Number(it.mesesTrat) > 0 ? Number(it.mesesTrat) : r.mesesTratamiento), skip = it.noSalio ? +P_(it.noSalio) : null;
-  const man = it.salio && it.vuelve ? { n: Math.max(1, fullM_(ing, ADD_D(P_(it.salio), 15)) - r.mesesPrimeraSalida + 1), d: P_(it.salio), v: P_(it.vuelve) } : null;
+  const ing = P_(it.ingreso), ini = it.limpioDesde && P_(it.limpioDesde) < ing ? P_(it.limpioDesde) : ing;
+  const fin = addM_(ini, Number(it.mesesTrat) > 0 ? Number(it.mesesTrat) : r.mesesTratamiento), skip = it.noSalio ? +P_(it.noSalio) : null;
+  let man = it.salio && it.vuelve ? { n: Math.max(1, fullM_(ing, ADD_D(P_(it.salio), 15)) - r.mesesPrimeraSalida + 1), d: P_(it.salio), v: P_(it.vuelve), conf: !!it.salioConf && it.salioConf === it.salio, man: true } : null;
+  if (man && !man.conf && +man.d === skip) man = null;
+  const volvio = it.volvio && it.volvioDe === it.salio ? P_(it.volvio) : null;
   const evs = [];
   for (let n = 1; n < 40; n++) {
     let d = addM_(ing, r.mesesPrimeraSalida + n - 1); if (d >= fin) break;
     const ex = (r.excepciones || []).find(a => d.getFullYear() === a.anio && d.getMonth() === a.mes - 1 && d.getDate() >= a.desde && d.getDate() <= a.hasta);
     if (ex) { if (!ex.dia) continue; d = new Date(ex.anio, ex.mes - 1, ex.dia); }
     if (+d === skip || (man && man.n === n)) continue;
-    evs.push({ n, d, v: ADD_D(d, n <= r.salidasCortas ? r.diasSalidaCorta : r.diasSalidaLarga) });
+    evs.push({ n, d, v: ADD_D(d, n <= r.salidasCortas ? r.diasSalidaCorta : r.diasSalidaLarga), conf: false });
   }
-  if (man) evs.push(man);
+  if (man) { man.volvio = !!(volvio && man.conf); evs.push(man); }
   return { fin, evs };
 }
+/* Hora que lo vienen a buscar: vale solo para la salida de ese día */
+const horaDe_ = (it, d) => it.horaSal && (!it.horaDe || it.horaDe === ISO_(d)) ? it.horaSal : "";
 const hoy_ = () => P_(ISO_(new Date()));
 const reglas_ = () => Object.assign({}, REGLAS_DEF, (leer_("ajustes").find(a => a.id === "reglas")) || {});
 
@@ -81,12 +88,26 @@ function avisoSalidas() {
   const hoy = hoy_(), r = reglas_(), salen = {}, vuelven = { 0: [], 1: [] };
   leer_("internos").filter(i => i.estado === "activo" && i.ingreso).forEach(i => salidas_(i, r).evs.forEach(e => {
     const ds = Math.round((e.d - hoy) / 864e5), dv = Math.round((e.v - hoy) / 864e5);
-    if (ds >= 0 && ds <= 4) (salen[ds] = salen[ds] || []).push(i.nombre + (ds === 0 && i.horaSal ? " · " + i.horaSal : "") + (i.cont && i.cont.d === ISO_(e.d) ? " · con " + i.cont.nombre + " de contención" : ""));
-    if (ds < 0 && (dv === 0 || dv === 1)) vuelven[dv].push(i.nombre);
+    if (!e.conf && ds >= 0 && ds <= 4) (salen[ds] = salen[ds] || []).push(i.nombre + (horaDe_(i, e.d) ? " · " + horaDe_(i, e.d) : "") + (i.cont && i.cont.d === ISO_(e.d) ? " · con " + i.cont.nombre + " de contención" : ""));
+    if (e.conf && !e.volvio && (dv === 0 || dv === 1)) vuelven[dv].push(i.nombre);
   }));
   const L = [], g = (t, l) => { if (l && l.length) L.push(t + ":\n" + l.map(x => "• " + x).join("\n")); };
   g("Sale hoy", salen[0]); g("Sale mañana", salen[1]); for (let k = 2; k <= 4; k++) g("Sale en " + k + " días", salen[k]); g("Vuelve mañana", vuelven[1]); g("Vuelve hoy", vuelven[0]);
-  return L.length ? avisar_("salidas", "🚪 Salidas", L.join("\n"), "salidas", esAdmin_) : 0;
+  return L.length ? avisar_("salidas", "🚪 Salidas", L.join("\n\n"), "salidas", esAdmin_) : 0;
+}
+
+/* Recetas: avisa 7, 3 y 1 día antes, el día que vence y mientras siga vencida */
+function recetasPorVencer_(dias) {
+  const hoy = hoy_(), out = [];
+  leer_("internos").filter(i => i.estado === "activo").forEach(i => (i.recetas || []).forEach(rc => { if (!rc.vence) return;
+    const d = Math.round((P_(rc.vence) - hoy) / 864e5); if (d <= dias) out.push({ i, rc, d }); }));
+  return out.sort((a, b) => a.d - b.d);
+}
+const txtVence_ = d => d < 0 ? "venció hace " + (-d) + " d" : d === 0 ? "vence HOY" : d === 1 ? "vence mañana" : "vence en " + d + " días";
+function avisoRecetas() {
+  const l = recetasPorVencer_(7).filter(x => x.d <= 1 || x.d === 3 || x.d === 7);
+  if (!l.length) return 0;
+  return avisar_("medicos", "📄 Recetas para pedir", l.map(x => "• " + x.i.nombre + ": " + x.rc.med + " (" + txtVence_(x.d) + ")").join("\n"), "recetas", esAdmin_);
 }
 
 function activos_() { const s = {}; leer_("internos").forEach(i => { if (i.estado === "activo") s[i.id] = true; }); return s; }
@@ -116,10 +137,11 @@ function avisoUrgentes() {
 /* ---------- Resumen diario por correo (a los Admin) ---------- */
 function resumenDiario() {
   const hoy = hoy_(), ayer = ADD_D(hoy, -1), sAyer = ISO_(ayer), r = reglas_(), ints = leer_("internos");
-  const act = ints.filter(i => i.estado === "activo" && i.ingreso), salen = [], vuelven = [], terminan = [], ingresaron = [];
+  const act = ints.filter(i => i.estado === "activo" && i.ingreso), salen = [], vuelven = [], terminan = [], ingresaron = [], sinAlta = [];
   act.forEach(i => { const s = salidas_(i, r);
-    s.evs.forEach(e => { if (+e.d === +hoy) salen.push(i.nombre + (i.horaSal ? " (" + i.horaSal + ")" : "") + (i.cont && i.cont.d === ISO_(e.d) ? " · con " + i.cont.nombre + " de contención" : "")); if (+e.v === +hoy) vuelven.push(i.nombre); });
+    s.evs.forEach(e => { if (+e.d === +hoy) salen.push(i.nombre + (horaDe_(i, e.d) ? " (" + horaDe_(i, e.d) + ")" : "") + (i.cont && i.cont.d === ISO_(e.d) ? " · con " + i.cont.nombre + " de contención" : "")); if (+e.v === +hoy && e.conf && !e.volvio) vuelven.push(i.nombre); });
     const df = Math.round((s.fin - hoy) / 864e5); if (df >= 0 && df <= 7) terminan.push(i.nombre + " (" + Utilities.formatDate(s.fin, ZONA, "dd/MM") + ")");
+    if (df < 0) sinAlta.push(i.nombre + (i.sigueMotivo ? ": " + i.sigueMotivo : ": falta el alta o el egreso"));
     if (i.ingreso === sAyer) ingresaron.push(i.nombre + " (" + i.tipo + ")"); });
   const egresaron = ints.filter(i => i.egreso && i.egreso.fecha === sAyer).map(i => i.nombre + ": " + i.egreso.motivo + (i.egreso.nota ? " · " + i.egreso.nota : ""));
   const urg = leer_("bitacora").filter(b => b.tipo === "urgente" && !b.anulado && b.fecha.slice(0, 10) >= sAyer).map(b => b.nombre + ": " + b.texto.slice(0, 140));
@@ -129,14 +151,14 @@ function resumenDiario() {
   const bloque = (t, l) => "<h3 style='font-family:Georgia;margin:16px 0 4px'>" + t + "</h3>" + (l.length ? "<ul>" + l.map(x => "<li>" + String(x).replace(/</g, "&lt;") + "</li>").join("") + "</ul>" : "<p style='color:#888'>Nada.</p>");
   const html = "<div style='font-family:Arial;max-width:600px'><h2 style='font-family:Georgia;color:#7a4a12'>Alas de Libertad · resumen del " + Utilities.formatDate(hoy, ZONA, "dd/MM/yyyy") + "</h2><p>En la casa: <b>" + act.length + "</b></p>" +
     bloque("🚪 Salen hoy", salen) + bloque("🏠 Vuelven hoy", vuelven) + bloque("🏁 Terminan en 7 días", terminan) + bloque("➕ Ingresaron ayer", ingresaron) + bloque("➖ Egresaron ayer", egresaron) +
-    bloque("⚠ Urgentes desde ayer", urg) + bloque("💊 No tomaron la medicación ayer", noTomo) + bloque("🩺 Médicos en los próximos 3 días", meds) +
+    bloque("🏁 Cumplieron el tiempo y siguen", sinAlta) + bloque("📄 Recetas para pedir (7 días)", recetasPorVencer_(7).map(x => x.i.nombre + ": " + x.rc.med + " · " + txtVence_(x.d))) + bloque("⚠ Urgentes desde ayer", urg) + bloque("💊 No tomaron la medicación ayer", noTomo) + bloque("🩺 Médicos en los próximos 3 días", meds) +
     "<p><a href='" + APP_URL + "'>Abrir la app</a></p></div>";
   const para = leer_("usuarios").filter(u => u.rol === "Admin" || u.rol === "Dueño").map(u => u.email).filter(String);
   if (para.length) MailApp.sendEmail({ to: para.join(","), subject: "Alas de Libertad · resumen del día", htmlBody: html });
   avisar_("resumen", "☀ Resumen del día", "En la casa: " + act.length + " · salen hoy: " + salen.length + " · vuelven: " + vuelven.length + " · urgentes: " + urg.length, "resumen");
 }
 
-/* ---------- Copia de seguridad semanal (archivo en tu Drive) ---------- */
+/* ---------- Copia de seguridad diaria (archivo en tu Drive, carpeta «Copias Alas v2») ---------- */
 const COLS = ["internos", "entregas", "registro", "usuarios", "cuartos", "turnos", "productos", "movimientos", "bitacora", "tareas", "fichas", "mensualidad", "rotaciones", "nojuntar", "papelera", "ajustes"];
 function copiaSemanal() {
   const datos = { fecha: new Date().toISOString() }; COLS.forEach(c => datos[c] = leer_(c));
@@ -145,9 +167,9 @@ function copiaSemanal() {
   let carpeta = props.getProperty("carpeta_copias");
   if (!carpeta) { carpeta = Drive.Files.create({ name: "Copias Alas v2", mimeType: "application/vnd.google-apps.folder" }).id; props.setProperty("carpeta_copias", carpeta); }
   Drive.Files.create({ name: nombre, parents: [carpeta], mimeType: "application/json" }, Utilities.newBlob(JSON.stringify(datos), "application/json", nombre));
-  // guarda las 8 últimas
+  // guarda las 14 últimas (dos semanas)
   const viejas = Drive.Files.list({ q: "'" + carpeta + "' in parents and trashed=false", orderBy: "createdTime desc", fields: "files(id,name)" }).files || [];
-  viejas.slice(8).forEach(f => Drive.Files.update({ trashed: true }, f.id));
+  viejas.slice(14).forEach(f => Drive.Files.update({ trashed: true }, f.id));
 }
 
 /* ---------- Fotos: copia una miniatura de cada foto de la app actual (solo lectura del Drive) ---------- */
@@ -176,14 +198,48 @@ function cadaMinuto() { try { avisoUrgentes(); } catch (e) { Logger.log(e); } }
 function cadaHora() {
   const h = Number(Utilities.formatDate(new Date(), ZONA, "H")), dia = Utilities.formatDate(new Date(), ZONA, "u"), hoy = ISO_(new Date()), props = PropertiesService.getScriptProperties();
   const una = (clave, f) => { if (props.getProperty(clave) !== hoy) { props.setProperty(clave, hoy); try { f(); } catch (e) { Logger.log(clave + ": " + e); } } };
-  if (h === 7) { una("resumen", resumenDiario); una("medicos7", avisoMedicos); }
+  if (h === 7) { una("resumen", resumenDiario); una("medicos7", avisoMedicos); una("recetas7", avisoRecetas); }
   if (h === 8) una("salidas8", avisoSalidas);
   if (h === 17) { una("medicos17", avisoMedicos); una("salidas17", avisoSalidas); }
-  if (h === 3 && dia === "1") una("copia", copiaSemanal);
 }
+function copiaDiaria() { copiaSemanal(); }
+/* La copia diaria anda sola, aunque los avisos estén apagados */
+function instalarCopiaDiaria() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === "copiaDiaria").forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger("copiaDiaria").timeBased().everyDays(1).atHour(3).inTimezone(ZONA).create();
+  return verActivadores();
+}
+function verActivadores() { const l = ScriptApp.getProjectTriggers().map(t => t.getHandlerFunction()); Logger.log("Activadores: " + (l.join(", ") || "ninguno")); return l; }
 function instalarActivadores() {
   ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger("cadaMinuto").timeBased().everyMinutes(1).create();
   ScriptApp.newTrigger("cadaHora").timeBased().everyHours(1).create();
-  return "Activadores instalados: urgentes cada minuto; resumen 7 h, médicos 7 y 17 h, salidas 8 y 17 h, copia los lunes 3 h";
+  ScriptApp.newTrigger("copiaDiaria").timeBased().everyDays(1).atHour(3).inTimezone(ZONA).create();
+  return "Activadores instalados: urgentes cada minuto; resumen, médicos y recetas 7 h, médicos 17 h, salidas 8 y 17 h, copia todos los días 3 h";
+}
+
+/* ---------- Reglas de seguridad de la base (firestore.rules del proyecto de GitHub) ----------
+   publicarReglas(): guarda cuáles había y pone las nuevas. volverReglas(): vuelve a las de antes. */
+function reglasApi_(metodo, ruta, cuerpo) {
+  const r = UrlFetchApp.fetch("https://firebaserules.googleapis.com/v1/projects/" + PROYECTO + ruta, { method: metodo, contentType: "application/json", muteHttpExceptions: true,
+    headers: { Authorization: "Bearer " + ScriptApp.getOAuthToken(), "x-goog-user-project": PROYECTO }, payload: cuerpo ? JSON.stringify(cuerpo) : undefined });
+  if (r.getResponseCode() >= 300) throw new Error(metodo + " " + ruta + ": " + r.getContentText().slice(0, 400));
+  return JSON.parse(r.getContentText() || "{}");
+}
+function reglasActuales_() { const rel = reglasApi_("get", "/releases/cloud.firestore"); const rs = reglasApi_("get", "/" + rel.rulesetName.split("/").slice(2).join("/"));
+  return { rulesetName: rel.rulesetName, fuente: ((rs.source && rs.source.files) || [])[0].content }; }
+function verReglas() { const a = reglasActuales_(); Logger.log(a.rulesetName + "\n" + a.fuente); return a; }
+function publicarReglas() {
+  const fuente = UrlFetchApp.fetch("https://raw.githubusercontent.com/" + REPO + "/main/firestore.rules?x=" + Date.now()).getContentText();
+  const antes = reglasActuales_();
+  if (antes.fuente.trim() === fuente.trim()) { Logger.log("Las reglas ya están al día."); return "sin cambios"; }
+  const nuevo = reglasApi_("post", "/rulesets", { source: { files: [{ name: "firestore.rules", content: fuente }] } });   // si tienen un error, falla acá y no se cambia nada
+  PropertiesService.getScriptProperties().setProperty("reglas_antes", antes.rulesetName);
+  reglasApi_("patch", "/releases/cloud.firestore", { release: { name: "projects/" + PROYECTO + "/releases/cloud.firestore", rulesetName: nuevo.name } });
+  Logger.log("Reglas nuevas puestas: " + nuevo.name + " (antes: " + antes.rulesetName + ")"); return nuevo.name;
+}
+function volverReglas() {
+  const antes = PropertiesService.getScriptProperties().getProperty("reglas_antes"); if (!antes) throw new Error("No hay reglas anteriores guardadas.");
+  reglasApi_("patch", "/releases/cloud.firestore", { release: { name: "projects/" + PROYECTO + "/releases/cloud.firestore", rulesetName: antes } });
+  Logger.log("Volvieron las reglas de antes: " + antes); return antes;
 }

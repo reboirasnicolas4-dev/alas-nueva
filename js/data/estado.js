@@ -78,3 +78,22 @@ export function paganEnMes(m) {
 }
 /** Es del Destallo ese mes (para mostrarlo en la lista) */
 export const esDestalloEnMes = (i, y, mm) => !enTratamientoEl(i, diaCobro(i, y, mm)) && pagaDestalloEl(i, diaCobro(i, y, mm));
+
+/* ---------- Recetas ----------
+   Cada interno puede tener recetas: it.recetas = [{ id, med, vence: "aaaa-mm-dd", nota }].
+   Avisa desde DIAS_RECETA días antes de que venza, para pedir la repetición a tiempo. */
+export const DIAS_RECETA = 7;
+/** Recetas de los que están en la casa que vencen en los próximos `dias` días (o ya vencieron), la más urgente primero */
+export function recetasPorVencer(dias = DIAS_RECETA, dia = hoy0()) {
+  const hasta = new Date(dia.getFullYear(), dia.getMonth(), dia.getDate() + dias), out = [];
+  activos().forEach(i => (i.recetas || []).forEach(r => { if (r.vence && parse(r.vence) <= hasta) out.push({ i, r, d: Math.round((parse(r.vence) - dia) / 864e5) }); }));
+  return out.sort((a, b) => a.d - b.d || porIngreso(a.i, b.i));
+}
+export const txtVence = d => d < 0 ? "venció hace " + (-d) + (d === -1 ? " día" : " días") : d === 0 ? "vence hoy" : d === 1 ? "vence mañana" : "vence en " + d + " días";
+
+/* ---------- Hora de salida ----------
+   it.horaSal = "10:30" y it.horaDe = día de la salida a la que corresponde.
+   Así la hora no queda pegada para la salida siguiente. */
+export const horaDe = (it, d) => { if (!it || !it.horaSal) return ""; const f = d instanceof Date ? iso10(d) : String(d || "");
+  return !it.horaDe || it.horaDe === f ? it.horaSal : ""; };
+const iso10 = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");

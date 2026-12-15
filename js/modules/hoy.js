@@ -1,7 +1,8 @@
 import { h, fechaLarga, nombreCorto, TOMAS, DIAS } from "../ui.js";
 import * as store from "../data/store.js";
 import { hoy0, days, fd, addD } from "../logic/fechas.js";
-import { activos, calc, ficha, marcarSalio, marcarVolvio, marcarNoSalio } from "./internos.js";
+import { activos, calc, ficha, marcarSalio, marcarVolvio, marcarNoSalio, ponerHora } from "./internos.js";
+import { recetasPorVencer, txtVence, horaDe } from "../data/estado.js";
 import { cuenta } from "./medicacion.js";
 import { tomaPorHora } from "../logic/fechas.js";
 import { pendientesMensualidad } from "./mensual.js";
@@ -14,7 +15,7 @@ import { iso, parse } from "../logic/fechas.js";
 const AUSENTE = /chacra|no est[aá]|otro lado|otro lugar|durmi|salida|m[eé]dico|comunidad|ni est/i;
 const NO_CORRESPONDE = /opcional|bajando|baj[oó]|no toma|o toma m|no la (necesita|preciso)|contenci|hasta que vea|al me[sz]|ansiedad|siesta|complejo/i;
 const SIN_STOCK = /termin|no le qued|no le quef|no tien/i;
-const rechazo = m => !AUSENTE.test(m || "") && !NO_CORRESPONDE.test(m || "") && !SIN_STOCK.test(m || "");
+export const rechazo = m => !AUSENTE.test(m || "") && !NO_CORRESPONDE.test(m || "") && !SIN_STOCK.test(m || "");
 export function vistaHoy(cont, { ir }) {
   const hoy = hoy0(), u = store.usuario();
   const lis = activos().map(i => ({ i, c: calc(i) }));
@@ -56,13 +57,15 @@ export function vistaHoy(cont, { ir }) {
     lis.filter(({ i }) => !lugarDe(store.buscar("cuartos", i.id))).forEach(({ i }) => alertas.push({ ic: "🛏", i, txt: "No tiene cama asignada", ir: () => ir("cuartos") }));
     if (store.enModo() === "nube") lis.filter(({ i }) => String(i.ingreso || "") >= FICHAS_DESDE && !fichaDe(i)).forEach(({ i }) => alertas.push({ ic: "📋", i, txt: "No tiene ficha de ingreso guardada", ir: () => ficha(i) }));
   }
+  recetasPorVencer().forEach(({ i, r, d }) => alertas.push({ ic: "📄", i, txt: "Receta de " + r.med + ": " + txtVence(d) + " · pedir la repetición", ir: () => ficha(i, "meds") }));
   const turnos = store.lista("turnos").filter(t => t.estado === "pendiente" && ids.has(t.internoId) && t.fecha >= hIso && t.fecha <= iso(addD(hoy, 7))).sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora));
   const ayerSinAnotar = store.lista("turnos").filter(t => t.estado === "pendiente" && ids.has(t.internoId) && t.fecha < hIso);
   ayerSinAnotar.forEach(t => alertas.push({ ic: "❔", i: porId(t.internoId), txt: "¿Fue al médico el " + fd(parse(t.fecha)) + "? Anotá cómo le fue", ir: () => ir("medicos") }));
   const pct = ct.tot ? ct.hechas / ct.tot : 0;
   cont.append(
     h("p", { class: "mut", style: { margin: "0 0 2px" } }, "Hola, " + u.nombre.split(" ")[0]),
-    h("h1", { style: { marginBottom: "14px" } }, fechaLarga(hoy)),
+    h("div", { class: "row", style: { marginBottom: "14px", alignItems: "center" } }, h("h1", { style: { margin: 0, flex: 1 } }, fechaLarga(hoy)),
+      h("button", { class: "btn chico", onclick: () => ir("mas", "guardia") }, "📋 Pase de guardia")),
     store.esDueno() && store.lista("usuarios").some(x => x.rol === "Pendiente") ? h("button", { class: "banner", style: { width: "100%", textAlign: "left", cursor: "pointer" }, onclick: () => ir("mas", "usuarios") },
       "👤 Hay " + store.lista("usuarios").filter(x => x.rol === "Pendiente").length + " pedido(s) de usuario esperando tu aprobación ›") : null,
     yaTerminaron.length ? h("div", { class: "banner", style: { borderColor: "var(--warn)" } }, h("b", null, "🏁 Ya cumplieron el tiempo y siguen como activos: "),
@@ -88,11 +91,13 @@ export function vistaHoy(cont, { ir }) {
           h("button", { class: "btn chico pri", onclick: () => marcarVolvio(i) }, "✔ Ya volvió")))) : h("p", { class: "mut" }, "Nadie está de salida.")),
       paraMarcar.length ? h("div", { class: "card", style: { borderColor: "var(--acc)" } }, h("h3", null, "🚪 Salidas para marcar · tocá cuando sale"),
         h("ul", { class: "lim" }, paraMarcar.map(({ i, c }) => { const dd = days(c.pendSal.d, hoy);
-          return conBotones(i, (dd === 0 ? "hoy" : "era el " + fd(c.pendSal.d).slice(0, 5)) + (i.horaSal ? " · " + i.horaSal : "") + (i.cont && i.cont.d === iso(c.pendSal.d) ? " · 🤝 " + nombreCorto(i.cont.nombre) : ""),
+          return conBotones(i, (dd === 0 ? "hoy" : "era el " + fd(c.pendSal.d).slice(0, 5)) + (horaDe(i, c.pendSal.d) ? " · 🕒 " + horaDe(i, c.pendSal.d) : "") + (i.cont && i.cont.d === iso(c.pendSal.d) ? " · 🤝 " + nombreCorto(i.cont.nombre) : ""),
             h("button", { class: "btn chico pri", onclick: () => marcarSalio(i, c.pendSal) }, "✔ Ya salió"),
-            h("button", { class: "btn chico", onclick: () => marcarNoSalio(i, c.pendSal.d) }, "No salió")); }))) : null,
+            h("button", { class: "btn chico", onclick: () => marcarNoSalio(i, c.pendSal.d) }, "No salió"),
+            h("button", { class: "btn chico", title: "Hora que lo vienen a buscar", onclick: () => ponerHora(i, c.pendSal.d) }, "🕒")); }))) : null,
       h("div", { class: "card" }, h("h3", null, "📅 Salen en los próximos 7 días"),
-        salen.length ? h("ul", { class: "lim" }, salen.map(({ i, e, ds }) => persona(i, cuando(ds) + (i.horaSal && ds === days(hoy, e.d) ? " · " + i.horaSal : "") + (i.cont && i.cont.d === iso(e.d) ? " · 🤝 " + nombreCorto(i.cont.nombre) : i.contSal && i.contSal.d === iso(e.d) ? " · de contención con " + nombreCorto(i.contSal.nombre) : "")))) : h("p", { class: "mut" }, "Nadie sale esta semana.")),
+        salen.length ? h("ul", { class: "lim" }, salen.map(({ i, e, ds }) => conBotones(i, cuando(ds) + (horaDe(i, e.d) ? " · 🕒 " + horaDe(i, e.d) : "") + (i.cont && i.cont.d === iso(e.d) ? " · 🤝 " + nombreCorto(i.cont.nombre) : i.contSal && i.contSal.d === iso(e.d) ? " · de contención con " + nombreCorto(i.contSal.nombre) : ""),
+          h("button", { class: "btn chico", title: "Hora que lo vienen a buscar", onclick: () => ponerHora(i, e.d) }, "🕒")))) : h("p", { class: "mut" }, "Nadie sale esta semana.")),
       h("div", { class: "card" }, h("h3", null, "🏁 Terminan pronto"),
         terminan.length ? h("ul", { class: "lim" }, terminan.map(({ i, c }) => persona(i, fd(c.fin)))) : h("p", { class: "mut" }, "Nadie termina en los próximos 10 días.")),
       h("div", { class: "card" }, h("h3", { style: { cursor: "pointer" }, onclick: () => ir("medicos") }, "🩺 Médicos esta semana ›"),

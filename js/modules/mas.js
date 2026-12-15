@@ -6,8 +6,10 @@ const salir = () => window.__alas.salir(), VERSION = () => window.__alas.VERSION
 import { mensualidad, planilla } from "./mensual.js";
 import { vistaSeguridad } from "../bloqueo.js";
 import { vistaAvisos } from "../avisos.js";
+import { vistaGuardia } from "./guardia.js";
 
 const SECCIONES = [
+  ["guardia", "📋", "Pase de guardia", "Lo que pasó en la semana y lo que viene"],
   ["ficha", "📋", "Fichas de ingreso", "Fichas guardadas y sin terminar, para ver, corregir o imprimir", "editar"],
   ["mensualidad", "📅", "Mensualidad", "Privados: quién pagó · MIDES: quién cumple fecha", "editar"],
   ["egresados", "🎓", "Egresados", "Los que ya se fueron, con su historial"],
@@ -24,7 +26,7 @@ const SECCIONES = [
 export function vistaMas(cont, { sub, ir }) {
   const s = SECCIONES.find(x => x[0] === sub);
   if (sub === "ficha") { abrirFicha(); return; }
-  if (s) { cont.append(h("button", { class: "btn chico", style: { marginBottom: "12px" }, onclick: () => ir("mas") }, "‹ Más")); ({ egresados, destallo, registro, papelera, ajustes, usuarios, apariencia, mensualidad, planilla, avisos: vistaAvisos, seguridad: c => vistaSeguridad(c, store.usuario().nombre) })[s[0]](cont); return; }
+  if (s) { cont.append(h("button", { class: "btn chico", style: { marginBottom: "12px" }, onclick: () => ir("mas") }, "‹ Más")); ({ guardia: vistaGuardia, egresados, destallo, registro, papelera, ajustes, usuarios, apariencia, mensualidad, planilla, avisos: vistaAvisos, seguridad: c => vistaSeguridad(c, store.usuario().nombre) })[s[0]](cont); return; }
   cont.append(h("h1", { style: { marginBottom: "12px" } }, "Más"),
     h("div", { class: "atajos solo-movil" }, [["medicos", "🩺", "Médicos", "Turnos y viáticos"], ["despensa", "🥫", "Despensa", "Pedido del sábado"], ["bitacora", "📖", "Bitácora", "Cómo le va a cada uno"]].map(([id, ic, n, d]) =>
       h("button", { onclick: () => ir(id) }, h("i", null, ic), h("b", null, n), h("small", null, d)))),

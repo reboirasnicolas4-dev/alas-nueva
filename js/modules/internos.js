@@ -8,7 +8,7 @@ import { hacer } from "../acciones.js";
 
 let filtro = "todos", texto = "";
 /* Quién está activo y dónde está cada uno: lo decide una sola regla (data/estado.js) */
-import { activos, calc, estadoDe, diaCobro, pagaEl } from "../data/estado.js";
+import { activos, calc, estadoDe, diaCobro, pagaEl, horaDe, txtVence, DIAS_RECETA } from "../data/estado.js";
 export { activos, calc, estadoDe };
 
 /* Los que entraron antes de usar la app nueva tienen la ficha en papel */
@@ -143,7 +143,21 @@ export function ficha(it, pest = "datos") {
       toast("Medicación guardada"); } },
       TOMAS.map(([k, n]) => campo(n, h("textarea", { name: k, rows: 2, style: { minHeight: "56px" } }, it.meds?.[k] || ""))),
       h("button", { class: "btn pri" }, "Guardar medicación"));
-    return h("div", null, deIngreso, f, entregas());
+    return h("div", null, deIngreso, f, recetas(), entregas());
+  };
+  /* Recetas: cuándo vence cada una, para pedir la repetición a tiempo */
+  const recetas = () => {
+    const hoy = hoy0(), lis = (it.recetas || []).slice().sort((a, b) => String(a.vence).localeCompare(String(b.vence)));
+    const repintar = () => { p.cerrar(); ficha(store.buscar("internos", it.id), "meds"); };
+    return h("div", { style: { marginTop: "16px" } }, h("h3", null, "📄 Recetas"),
+      lis.length ? h("ul", { class: "lim" }, lis.map(r => { const d = Math.round((parse(r.vence) - hoy) / 864e5);
+        return h("li", { class: "con-botones" }, h("div", { style: { flex: 1 } }, h("b", null, r.med),
+            h("div", { class: "small" }, h("span", { class: d <= DIAS_RECETA ? (d < 0 ? "rojo" : "amarillo") : "mut" }, "Vence el " + fd(parse(r.vence)) + " · " + txtVence(d))),
+            r.nota ? h("div", { class: "small mut" }, r.nota) : null),
+          admin ? h("button", { class: "btn chico pri", onclick: () => renovarReceta(it, r, repintar) }, "🔁 Renovada") : null,
+          admin ? h("button", { class: "btn chico", onclick: () => formReceta(it, r, repintar) }, "✏️") : null); }))
+        : h("p", { class: "small mut" }, "No tiene recetas anotadas."),
+      admin && it.estado === "activo" ? h("button", { class: "btn", style: { marginTop: "6px" }, onclick: () => formReceta(it, null, repintar) }, "＋ Agregar receta") : null);
   };
   /* Entregas de los últimos 14 días (lo que se marcó en Medicación) */
   const entregas = () => {
@@ -168,7 +182,9 @@ export function ficha(it, pest = "datos") {
       h("ul", { class: "lim" }, lis.map(e => h("li", null,
         h("b", { class: "num" }, (e.n || "") + "ª"), h("span", null, fd(e.d) + " → " + fd(e.v)),
         e.man ? h("span", { class: "tag" }, "a mano") : null,
+        horaDe(it, e.d) && e.v >= hoy ? h("span", { class: "small" }, "🕒 " + horaDe(it, e.d)) : null,
         h("span", { class: "spacer" }),
+        admin && it.estado === "activo" && e.v >= hoy && !(c.afuera === e) ? h("button", { class: "btn chico", title: "Hora que lo vienen a buscar", onclick: () => ponerHora(it, e.d) }, "🕒") : null,
         h("span", { class: "small mut" }, e.v < hoy ? "pasó" : e.d <= hoy ? "ahora" : "en " + days(hoy, e.d) + " d")))),
       !lis.length ? h("p", { class: "mut" }, "No tiene salidas pendientes.") : null,
       admin && it.estado === "activo" ? h("div", { class: "row wrap", style: { marginTop: "14px" } },
@@ -263,13 +279,13 @@ function salidaAMano(it) {
   const f = h("form", { onsubmit: e => { e.preventDefault();
     const s = f.elements.salio.value, v = f.elements.vuelve.value; if (!s || !v || v < s) { toast("Revisá las fechas"); return; }
     const antes = it.salio || (c.sal ? iso(c.sal) : "");
-    Object.assign(it, { salio: s, vuelve: v, horaSal: f.elements.hora.value, salioConf: "" });
+    Object.assign(it, { salio: s, vuelve: v, horaSal: f.elements.hora.value, horaDe: f.elements.hora.value ? s : "", salioConf: "" });
     if (it.cont && it.cont.d === antes) moverCont(it, s, v);
     store.guardar("internos", it, { accion: "Salida a mano", detalle: it.nombre + " " + fd(parse(s)) + " → " + fd(parse(v)) });
     toast("Salida guardada"); p.cerrar(); } },
     campo("Sale el", h("input", { type: "date", name: "salio", value: it.salio || iso(base) })),
     campo("Vuelve el", h("input", { type: "date", name: "vuelve", value: it.vuelve || iso(addD(base, 3)) })),
-    campo("Hora que lo vienen a buscar (opcional)", h("input", { type: "time", name: "hora", value: it.horaSal || "" })),
+    campo("Hora que lo vienen a buscar (opcional)", h("input", { type: "time", name: "hora", value: horaDe(it, it.salio || iso(base)) })),
     h("button", { class: "btn pri", style: { width: "100%" } }, "Guardar salida"),
     it.salio ? h("button", { type: "button", class: "btn", style: { width: "100%", marginTop: "8px" }, onclick: () => {
       delete it.salio; delete it.vuelve; delete it.salioConf;
@@ -298,19 +314,19 @@ export function marcarSalio(it, e) {
     if (it.noSalio === d) delete it.noSalio;
     store.guardar("internos", it);
     contSalio(it, d);
-  }, { internoId: it.id, detalle: it.nombre + " vuelve el " + fd(e.v) + (it.horaSal ? " (lo buscaron " + it.horaSal + ")" : "") + (it.cont && it.cont.d === d ? " · con " + it.cont.nombre + " de contención" : ""),
+  }, { internoId: it.id, detalle: it.nombre + " vuelve el " + fd(e.v) + (horaDe(it, d) ? " (lo buscaron " + horaDe(it, d) + ")" : "") + (it.cont && it.cont.d === d ? " · con " + it.cont.nombre + " de contención" : ""),
     aviso: it.cont && it.cont.d === d ? "Anotado: salieron los dos" : "Anotado: " + nombreCorto(it.nombre) + " salió" });
 }
 export function marcarVolvio(it) {
   const c = calc(it), hoyI = iso(hoy0());
   if (c.afuera && c.afuera.cont) { hacer("La contención volvió", () => contAntes(store.buscar("internos", it.contSal.de), it, true), { internoId: it.id, detalle: it.nombre + " volvió el " + fd(hoy0()), aviso: "Anotado: " + nombreCorto(it.nombre) + " ya volvió" }); return; }
   hacer("Volvió", () => {
-    it.volvio = hoyI; it.volvioDe = it.salio; store.guardar("internos", it);
+    it.volvio = hoyI; it.volvioDe = it.salio; delete it.horaSal; delete it.horaDe; store.guardar("internos", it);
     if (it.cont && it.cont.d === it.salio && !it.cont.antes) { const comp = contDe(it); if (comp) contAntes(it, comp, true); }   // la contención vuelve con él
   }, { internoId: it.id, detalle: it.nombre + " volvió el " + fd(hoy0()), aviso: "Anotado: " + nombreCorto(it.nombre) + " ya volvió" });
 }
 export function marcarNoSalio(it, d) {
-  hacer("No salió", () => { it.noSalio = iso(d); if (it.cont && it.cont.d === iso(d)) limpiarCont(it); store.guardar("internos", it); },
+  hacer("No salió", () => { it.noSalio = iso(d); if (horaDe(it, d) && it.horaDe) { delete it.horaSal; delete it.horaDe; } if (it.cont && it.cont.d === iso(d)) limpiarCont(it); store.guardar("internos", it); },
     { internoId: it.id, detalle: it.nombre + " " + fd(d), aviso: "Marcado: no salió" });
 }
 function moverCont(it, d, v) {
@@ -509,3 +525,49 @@ async function imprimirLista(conFechas) {
   });
 }
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+/* ---------- Hora de salida: a qué hora lo vienen a buscar (vale solo para esa salida) ---------- */
+export function ponerHora(it, d) {
+  const f = iso(d instanceof Date ? d : parse(d));
+  const inp = h("input", { type: "time", name: "hora", value: horaDe(it, f) });
+  const guardarHora = valor => { hacer(valor ? "Hora de salida" : "Hora de salida quitada", () => {
+      if (valor) Object.assign(it, { horaSal: valor, horaDe: f }); else { delete it.horaSal; delete it.horaDe; }
+      store.guardar("internos", it); }, { internoId: it.id, detalle: it.nombre + " · " + fd(parse(f)) + (valor ? " a las " + valor : ""), aviso: valor ? "Hora guardada" : "Hora quitada" });
+    p.cerrar(); };
+  const p = hoja("🕒 " + nombreCorto(it.nombre) + " · sale el " + fd(parse(f)).slice(0, 5), h("div", null,
+    campo("Hora que lo vienen a buscar", inp),
+    h("button", { class: "btn pri", style: { width: "100%" }, onclick: () => guardarHora(inp.value) }, "Guardar hora"),
+    horaDe(it, f) ? h("button", { class: "btn", style: { width: "100%", marginTop: "8px" }, onclick: () => guardarHora("") }, "Quitar la hora") : null));
+}
+
+/* ---------- Recetas ---------- */
+function formReceta(it, r, listo) {
+  const nueva = !r, hoy = hoy0(), mes = iso(new Date(hoy.getFullYear(), hoy.getMonth() + 1, hoy.getDate()));
+  const meds = [...new Set(TOMAS.map(([k]) => String(it.meds?.[k] || "").trim()).filter(Boolean).join("\n").split(/\n|,|\+/).map(x => x.trim()).filter(x => x.length > 2))];
+  const f = h("form", { onsubmit: e => { e.preventDefault();
+    const med = f.elements.med.value.trim(), vence = f.elements.vence.value; if (!med || !vence) { toast("Poné el remedio y cuándo vence"); return; }
+    const o = { id: r ? r.id : store.nuevoId("rc"), med, vence, nota: f.elements.nota.value.trim() };
+    hacer(nueva ? "Receta agregada" : "Receta corregida", () => {
+      it.recetas = (it.recetas || []).filter(x => x.id !== o.id).concat(o); store.guardar("internos", it); },
+      { internoId: it.id, detalle: it.nombre + " · " + med + " · vence " + fd(parse(vence)), aviso: "Receta guardada" });
+    p.cerrar(); listo && listo(); } },
+    campo("Remedio", h("input", { type: "text", name: "med", value: r ? r.med : "", list: "meds-" + it.id, placeholder: "Ej.: Quetiapina 25 mg", autocomplete: "off", required: true })),
+    h("datalist", { id: "meds-" + it.id }, meds.map(m => h("option", { value: m }))),
+    campo("Vence el", h("input", { type: "date", name: "vence", value: r ? r.vence : mes, required: true })),
+    campo("Nota (opcional)", h("input", { type: "text", name: "nota", value: r ? r.nota || "" : "", placeholder: "Ej.: la hace el psiquiatra de ASSE", autocomplete: "off" })),
+    h("button", { class: "btn pri", style: { width: "100%", marginTop: "8px" } }, "Guardar receta"),
+    r ? h("button", { type: "button", class: "btn peligro chico", style: { width: "100%", marginTop: "8px" }, onclick: () => {
+      hacer("Receta quitada", () => { it.recetas = (it.recetas || []).filter(x => x.id !== r.id); store.guardar("internos", it); }, { internoId: it.id, detalle: it.nombre + " · " + r.med, aviso: "Receta quitada" });
+      p.cerrar(); listo && listo(); } }, "Quitar esta receta") : null);
+  const p = hoja(nueva ? "Nueva receta · " + nombreCorto(it.nombre) : "Receta · " + nombreCorto(it.nombre), f);
+}
+function renovarReceta(it, r, listo) {
+  const base = parse(r.vence) > hoy0() ? parse(r.vence) : hoy0(), sig = iso(new Date(base.getFullYear(), base.getMonth() + 1, base.getDate()));
+  const inp = h("input", { type: "date", value: sig });
+  const p = hoja("🔁 Receta renovada", h("div", null,
+    h("p", null, h("b", null, r.med), " · " + nombreCorto(it.nombre)),
+    campo("La nueva vence el", inp),
+    h("button", { class: "btn pri", style: { width: "100%" }, onclick: () => { if (!inp.value) return;
+      hacer("Receta renovada", () => { r.vence = inp.value; store.guardar("internos", it); }, { internoId: it.id, detalle: it.nombre + " · " + r.med + " · ahora vence " + fd(parse(inp.value)), aviso: "Receta renovada" });
+      p.cerrar(); listo && listo(); } }, "Guardar")));
+}

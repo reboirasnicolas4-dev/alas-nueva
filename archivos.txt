@@ -25,6 +25,7 @@ js/logic/fechas.js
 js/modules/bitacora.js
 js/modules/cuartos.js
 js/modules/despensa.js
+js/modules/guardia.js
 js/modules/hoy.js
 js/modules/internos.js
 js/modules/mas.js

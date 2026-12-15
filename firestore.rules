@@ -53,9 +53,17 @@ service cloud.firestore {
     match /mensualidad/{id} { allow read: if admin(); }
     match /registro/{id} { allow read: if admin(); }
     match /papelera/{id} { allow read: if admin(); }
+    // Datos mínimos que tiene que tener lo que se crea (lo mismo que controla la app)
+    function fechaOk(v) { return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'); }
+    function nuevoOk(col) {
+      let d = request.resource.data;
+      return (col != 'internos' || (d.nombre is string && d.nombre.size() > 0 && d.nombre.size() <= 120 && fechaOk(d.ingreso)))
+        && (col != 'turnos' || fechaOk(d.fecha));
+    }
     match /{col}/{id} {
       allow read: if aprobado() && !(col in ['fichas', 'borradores', 'mensualidad', 'registro', 'papelera']);
-      allow write: if admin() && !(col in ['usuarios', 'registro', 'bitacora']);   // el registro no se cambia ni se borra
+      allow create: if admin() && !(col in ['usuarios', 'registro', 'bitacora']) && nuevoOk(col);
+      allow update, delete: if admin() && !(col in ['usuarios', 'registro', 'bitacora']);   // el registro no se cambia ni se borra
     }
   }
 }

@@ -1,6 +1,7 @@
 import { h, toast, hoja, avatar, campo, nombreCorto, TOMAS, fechaLarga, buscador } from "../ui.js";
 import * as store from "../data/store.js";
-import { tomanMedicacion } from "../data/estado.js";
+import { tomanMedicacion, recetasPorVencer, txtVence } from "../data/estado.js";
+import { ficha } from "./internos.js";
 import { hacerPDF, encabezado, ajustar, cortar } from "../pdf.js";
 import { calcular, hoy0, iso, parse, tomaPorHora, porIngreso, addD, fd } from "../logic/fechas.js";
 
@@ -26,6 +27,9 @@ export function vistaMedicacion(cont) {
     })),
     h("div", { class: "progreso", role: "progressbar", "aria-valuenow": hechas, "aria-valuemax": q.length }, h("i", { style: { width: (q.length ? hechas / q.length * 100 : 0) + "%" } })),
     !admin ? h("div", { class: "banner" }, "Solo los administradores pueden marcar la medicación. Vos podés mirar.") : null,
+    (() => { const rv = recetasPorVencer(); return rv.length ? h("details", { class: "banner" }, h("summary", null, h("b", null, "📄 " + rv.length + (rv.length === 1 ? " receta para pedir la repetición" : " recetas para pedir la repetición"))),
+      h("ul", { class: "lim" }, rv.map(({ i, r, d }) => h("li", null, h("button", { class: "int", style: { border: 0, padding: "2px 0", background: "none", textAlign: "left" }, onclick: () => ficha(i, "meds") },
+        h("div", null, h("b", null, nombreCorto(i.nombre)), h("div", { class: "small" }, r.med + " · " + txtVence(d))))))) ) : null; })(),
     h("label", { class: "row small mut", style: { margin: "0 0 8px" } }, h("input", { type: "checkbox", checked: verHechos, onchange: e => { verHechos = e.target.checked; cont.replaceChildren(); vistaMedicacion(cont); } }), "Mostrar los ya marcados"),
     q.length ? buscador(cont, busca) : null,
     q.length ? h("div", { class: "lista" }, q.filter(i => verHechos || !marcaDe(f, toma, i.id)).map(i => fila(i))) : h("div", { class: "vacio" }, "Nadie toma medicación en el " + toma + "."));
