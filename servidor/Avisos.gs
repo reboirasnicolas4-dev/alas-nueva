@@ -243,3 +243,23 @@ function volverReglas() {
   reglasApi_("patch", "/releases/cloud.firestore", { release: { name: "projects/" + PROYECTO + "/releases/cloud.firestore", rulesetName: antes } });
   Logger.log("Volvieron las reglas de antes: " + antes); return antes;
 }
+/* Prueba las reglas puestas con casos de ejemplo (no escribe nada en la base) */
+function probarReglas() {
+  const fuente = reglasActuales_().fuente, auth = { uid: "u1", token: { email: "reboirasnicolas4@gmail.com" } }, base = "/databases/(default)/documents/";
+  const caso = (esperado, metodo, ruta, datos) => ({ expectation: esperado, request: { auth, method: metodo, path: base + ruta, time: new Date().toISOString() },
+    resource: metodo === "update" ? { data: { nombre: "X", ingreso: "2026-01-01" } } : undefined,
+    functionMocks: [{ function: "exists", args: [{ anyValue: {} }], result: { value: true } }, { function: "get", args: [{ anyValue: {} }], result: { value: { data: { rol: "Admin" } } } }],
+    ...(datos ? { request: { auth, method: metodo, path: base + ruta, time: new Date().toISOString(), resource: { data: datos } } } : {}) });
+  const casos = [
+    caso("ALLOW", "create", "internos/a1", { nombre: "Prueba", ingreso: "2026-12-01", tipo: "Privado" }),
+    caso("DENY", "create", "internos/a2", { nombre: "", ingreso: "2026-12-01" }),
+    caso("DENY", "create", "internos/a3", { nombre: "Sin fecha" }),
+    caso("ALLOW", "update", "internos/a1", { nombre: "Prueba", ingreso: "2026-12-01", recetas: [] }),
+    caso("ALLOW", "create", "entregas/e1", { fecha: "2026-12-01", toma: "cena" }),
+    caso("ALLOW", "create", "turnos/t1", { fecha: "2026-12-20" }),
+    caso("DENY", "create", "turnos/t2", { fecha: "mañana" })
+  ];
+  const r = reglasApi_("post", ":test", { source: { files: [{ name: "firestore.rules", content: fuente }] }, testSuite: { testCases: casos } });
+  const res = (r.testResults || []).map((t, k) => casos[k].expectation + " " + casos[k].request.method + " " + casos[k].request.path.split("/").slice(-2).join("/") + " → " + t.state);
+  Logger.log(res.join("\n")); return res;
+}
