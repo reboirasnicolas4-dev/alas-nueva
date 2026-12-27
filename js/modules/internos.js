@@ -233,11 +233,11 @@ export function formInterno(it) {
     const nombre = f.elements.nombre.value.trim(); if (!nombre) return;
     const limpio = f.elements.limpio.value;
     if (limpio && limpio >= f.elements.ingreso.value) { toast("«Limpio desde» tiene que ser antes de la fecha de ingreso"); return; }
-    const antes = [it.nombre, it.cedula, it.ingreso, it.tipo].join("|"), otrosAntes = [it.mesesTrat || "", it.limpioDesde || "", it.sigueMotivo || ""].join("|");
+    const antes = [it.nombre, it.cedula, it.ingreso, it.tipo].join("|"), otrosAntes = [it.mesesTrat || "", it.limpioDesde || "", it.sigueMotivo || "", !!it.fuma].join("|");
     Object.assign(it, { nombre, cedula: f.elements.cedula.value.trim(), ingreso: f.elements.ingreso.value, tipo: f.elements.tipo.value, mesesTrat: f.elements.meses.value,
-      limpioDesde: limpio, sigueMotivo: f.elements.sigue.value.trim() });
+      limpioDesde: limpio, sigueMotivo: f.elements.sigue.value.trim(), fuma: f.elements.fuma.checked });
     const cambioFicha = antes !== [it.nombre, it.cedula, it.ingreso, it.tipo].join("|");
-    if (!cambioFicha && otrosAntes === [it.mesesTrat || "", it.limpioDesde || "", it.sigueMotivo || ""].join("|")) { p.cerrar(); return; }
+    if (!cambioFicha && otrosAntes === [it.mesesTrat || "", it.limpioDesde || "", it.sigueMotivo || "", !!it.fuma].join("|")) { p.cerrar(); return; }
     if (cambioFicha) corregirFicha(it);
     store.guardar("internos", it, { accion: "Cambió datos", detalle: nombre, internoId: it.id });
     toast(cambioFicha ? "Datos guardados (también en su ficha de ingreso)" : "Guardado"); p.cerrar(); } },
@@ -249,6 +249,8 @@ export function formInterno(it) {
     campo("Duración del tratamiento", h("select", { name: "meses" },
       h("option", { value: "" }, "La de siempre (" + store.ajustes().mesesTratamiento + " meses)"),
       Array.from({ length: 12 }, (_, k) => h("option", { value: String(k + 1), selected: String(it.mesesTrat || "") === String(k + 1) }, (k + 1) + (k ? " meses" : " mes") + " (la decide el equipo)")))),
+    h("label", { class: "row", style: { alignItems: "center", gap: "8px", margin: "10px 0", fontWeight: 600 } },
+      h("input", { type: "checkbox", name: "fuma", checked: !!it.fuma, style: { width: "22px", height: "22px" } }), "🚬 Fuma (recibe una caja de cigarros por día)"),
     h("details", { open: !!(it.limpioDesde || it.sigueMotivo) }, h("summary", { class: "small" }, "Viene de otra comunidad / sigue sin el alta"),
       campo("Limpio desde (si viene de otra comunidad)", h("input", { type: "date", name: "limpio", value: it.limpioDesde || "" })),
       h("p", { class: "small mut" }, "Su tiempo de tratamiento se cuenta desde esa fecha. Las salidas y la mensualidad se siguen contando desde que entró acá."),

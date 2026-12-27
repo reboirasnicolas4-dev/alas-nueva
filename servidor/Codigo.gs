@@ -63,7 +63,7 @@ function escribir_(col, docs) {
 
 /* ---------- Copia de prueba ---------- */
 /* Campos que carga solo la app nueva: una copia desde la app actual no los borra */
-const CONSERVAR_ = ["recetas", "limpioDesde", "sigueMotivo", "mesesTrat"];
+const CONSERVAR_ = ["recetas", "limpioDesde", "sigueMotivo", "mesesTrat", "fuma"];
 let PREVIOS_ = null;   // copiaLimpia guarda acá los internos antes de vaciar
 function copiarDatosDePrueba() {
   const res = {}, porCed = {}, porNom = {};

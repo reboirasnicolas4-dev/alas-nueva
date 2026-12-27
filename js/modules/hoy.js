@@ -3,6 +3,7 @@ import * as store from "../data/store.js";
 import { hoy0, days, fd, addD } from "../logic/fechas.js";
 import { activos, calc, ficha, marcarSalio, marcarVolvio, marcarNoSalio, ponerHora } from "./internos.js";
 import { recetasPorVencer, txtVence, horaDe } from "../data/estado.js";
+import { resumenHoy as cigHoy } from "./cigarros.js";
 import { cuenta } from "./medicacion.js";
 import { tomaPorHora } from "../logic/fechas.js";
 import { pendientesMensualidad } from "./mensual.js";
@@ -86,6 +87,9 @@ export function vistaHoy(cont, { ir }) {
           h("div", { class: "anillo", html: `<svg viewBox="0 0 36 36" width="64" height="64"><circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--line)" stroke-width="4"/><circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--acc)" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(pct * 97.4).toFixed(1)} 97.4" transform="rotate(-90 18 18)"/></svg>` }),
           h("div", null, h("h3", null, (t === "desayuno" || t === "almuerzo" ? "Ahora toca el " : "Ahora toca la ") + tn.toLowerCase()),
             h("div", { class: "mut" }, ct.hechas + " de " + ct.tot + " marcados"), h("div", { class: "small", style: { color: "var(--acc)", fontWeight: 700, marginTop: "4px" } }, "Ir a Medicación ›")))),
+      (() => { const cg = cigHoy(); return cg.total ? h("div", { class: "card", style: { cursor: "pointer" }, onclick: () => ir("mas", "cigarros") },
+        h("h3", null, "🚬 Cigarros de hoy"), h("div", { class: cg.dadas < cg.total ? "" : "ok" }, cg.dadas + " de " + cg.total + " cajas dadas"),
+        h("div", { class: "small", style: { color: "var(--acc)", fontWeight: 700, marginTop: "4px" } }, "Marcar ›")) : null; })(),
       h("div", { class: "card" }, h("h3", null, "🚪 De salida ahora"),
         afuera.length ? h("ul", { class: "lim" }, afuera.map(({ i, c }) => conBotones(i, (c.afuera.cont ? "🤝 de contención con " + nombreCorto(c.afuera.de) + " · " : i.cont && i.cont.d === iso(c.afuera.d) && !(i.cont.antes && i.cont.antes <= hIso) ? "con " + nombreCorto(i.cont.nombre) + " · " : "") + "vuelve " + cuando(c.vuelveEn),
           h("button", { class: "btn chico pri", onclick: () => marcarVolvio(i) }, "✔ Ya volvió")))) : h("p", { class: "mut" }, "Nadie está de salida.")),

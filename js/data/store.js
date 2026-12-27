@@ -5,7 +5,7 @@ import { DEFAULT_REGLAS } from "../logic/fechas.js";
 import { datosDePrueba } from "./demo.js";
 
 const CLAVE = "alas-v2-prueba";
-export const COLECCIONES = ["internos", "entregas", "registro", "usuarios", "cuartos", "turnos", "productos", "movimientos", "bitacora", "tareas", "fichas", "mensualidad", "rotaciones", "nojuntar", "papelera", "ajustes"];
+export const COLECCIONES = ["internos", "entregas", "registro", "usuarios", "cuartos", "turnos", "productos", "movimientos", "bitacora", "tareas", "fichas", "mensualidad", "rotaciones", "nojuntar", "papelera", "cigarros", "cigarrosMov", "ajustes"];
 
 let db = null, memoria = null, modo = "prueba", nube = null, cortes = [];
 const oyentes = new Set();

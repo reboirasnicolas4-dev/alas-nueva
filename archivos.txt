@@ -25,6 +25,7 @@ js/data/store.js
 js/logic/cuartos.js
 js/logic/detectar.js
 js/logic/fechas.js
+js/modules/cigarros.js
 js/modules/bitacora.js
 js/modules/cuartos.js
 js/modules/despensa.js

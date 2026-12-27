@@ -52,5 +52,10 @@ export function datosDePrueba() {
     { id: "u2", nombre: "Admin de prueba", email: "admin@prueba", rol: "Admin" },
     { id: "u3", nombre: "Usuario de prueba", email: "usuario@prueba", rol: "Usuario" }
   ];
-  return { internos: [...internos, ...egresados], cuartos, entregas, usuarios, registro: [], turnos, rotaciones: [], nojuntar: [], productos, movimientos: [], bitacora, tareas, fichas: [], mensualidad: [] };
+  // Cigarros: algunos fuman; las familias de los privados trajeron cajas y Alas compró para los MIDES
+  internos.forEach((it, k) => { if (k % 3 !== 2) it.fuma = true; });
+  const hoyI = new Date(), f = d => new Date(hoyI.getFullYear(), hoyI.getMonth(), hoyI.getDate() - d).toISOString().slice(0, 10);
+  const cigarrosMov = internos.filter(it => it.fuma && it.tipo !== "MIDES").map((it, k) => ({ id: "cm" + k, fecha: f(10 + k), tipo: "trajo", internoId: it.id, nombre: it.nombre, cajas: [30, 15, 31, 4, 20, 10][k % 6], nota: "", por: "Prueba" }))
+    .concat([{ id: "cmA", fecha: f(12), tipo: "compra", internoId: "", nombre: "", cajas: 60, nota: "", por: "Prueba" }]);
+  return { internos: [...internos, ...egresados], cuartos, entregas, usuarios, registro: [], turnos, rotaciones: [], nojuntar: [], productos, movimientos: [], bitacora, tareas, fichas: [], mensualidad: [], cigarros: [], cigarrosMov };
 }
