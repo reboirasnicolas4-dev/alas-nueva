@@ -40,3 +40,4 @@ js/ui.js
 manifest.webmanifest
 sw.js
 maqueta/index.html
+maqueta/cigarros.html

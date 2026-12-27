@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Maqueta · Cigarros</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Hanken+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* MAQUETA para mostrar: no guarda nada, los datos son inventados. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f1e7,#16120e);--card:light-dark(#fffdf8,#211b15);--card2:light-dark(#f1ead9,#2a231b);
+--ink:light-dark(#2a2118,#f0e8da);--mut:light-dark(#6b6157,#b3a99b);--line:light-dark(#ddd5c4,#3a3027);
+--acc:#f7a823;--accx:#281a08;--warn:light-dark(#8a6a00,#e8c53a);--bad:light-dark(#a8332a,#ff8a7e);--ok:light-dark(#2f7d32,#8fd18a);
+--out:light-dark(#e4dccb,#0b0907)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--out);color:var(--ink);font:16px/1.45 "Hanken Grotesk",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;margin:0}
+.tel{max-width:430px;margin:0 auto;min-height:100vh;background:var(--bg);position:relative;padding-bottom:90px}
+@media (min-width:600px){body{padding:24px 0}.tel{border-radius:28px;min-height:860px;box-shadow:0 10px 40px rgba(0,0,0,.35);overflow:hidden;border:1px solid var(--line)}}
+.aviso{background:var(--acc);color:var(--accx);font-weight:700;text-align:center;font-size:13px;padding:6px 10px}
+header{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+header .logo{width:34px;height:34px;border-radius:50%;background:var(--acc);display:grid;place-items:center;font-size:18px}
+header b{font-family:Fraunces,serif;font-size:18px;display:block;line-height:1.1}
+header span{font-size:12px;color:var(--mut)}
+main{padding:14px 16px}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 14px;padding:0 16px}
+.chip{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;font:600 14px inherit;font-family:inherit;cursor:pointer}
+.chip.on{background:var(--acc);border-color:var(--acc);color:var(--accx)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.kpi b{font-family:Fraunces,serif;font-size:26px;display:block}
+.kpi span{font-size:13px;color:var(--mut)}
+.fila{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.fila:first-of-type{border-top:0}
+.av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;flex:none;color:#2a2118}
+.nom{flex:1}.nom b{display:block}.nom small{color:var(--mut);font-size:13px}
+.tag{font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;margin-left:4px;vertical-align:2px}
+.tag.m{background:#ffd84d;color:#3a2f00}.tag.p{border:1px solid var(--line);color:var(--mut)}
+.btn{border:1px solid var(--line);background:var(--card2);color:var(--ink);border-radius:10px;padding:9px 14px;font:600 15px inherit;font-family:inherit;cursor:pointer;min-height:42px}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--accx)}
+.btn.dado{background:transparent;color:var(--ok);border-color:var(--ok)}
+.btn.chico{min-height:34px;padding:5px 10px;font-size:14px}
+.saldo{font-weight:700;font-size:13px;border-radius:6px;padding:1px 6px}
+.s-ok{color:var(--ok)}.s-poco{background:#ffd84d;color:#3a2f00}.s-debe{background:#d73a49;color:#fff}
+.sec{font-size:13px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;margin:16px 0 6px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 4px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{font-size:12px;color:var(--mut);font-weight:700}
+tfoot td{font-weight:700;border-bottom:0}
+.mut{color:var(--mut)}.small{font-size:13px}
+.ayuda{font-size:13px;color:var(--mut);margin:6px 0 0}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#2a2118;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:.2s;pointer-events:none;max-width:90%}
+.toast.on{opacity:1}
+dialog{border:0;border-radius:18px 18px 0 0;padding:18px;width:100%;max-width:430px;margin:auto auto 0;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+.num{display:flex;align-items:center;gap:10px;justify-content:center;margin:14px 0}
+.num button{width:48px;height:48px;border-radius:50%;font-size:22px}
+.num b{font-family:Fraunces,serif;font-size:36px;min-width:60px;text-align:center}
+.nota{background:var(--card2);border-radius:12px;padding:10px 12px;font-size:13.5px;margin-bottom:12px}
+</style>
+</head>
+<body>
+<div class="tel">
+  <div class="aviso">MAQUETA · datos inventados · no guarda nada</div>
+  <header><div class="logo">🚬</div><div><b>Cigarros</b><span>Una caja por día, en el desayuno</span></div></header>
+  <main id="app"></main>
+</div>
+<div class="toast" id="toast"></div>
+<dialog id="dlg"></dialog>
+<script>
+const P = (n, t, saldo, c) => ({ n, t, saldo, dado: false, trajo: 0, dadasMes: 0, inicio: saldo, c });
+const gente = [
+  P("Joaquín Ramos", "Privado", 12, "#9ec5ff"),
+  P("Santiago López", "Privado", 3, "#ffc48c"),
+  P("Andrés Cabrera", "Privado", -2, "#b8e0a8"),
+  P("Gonzalo Méndez", "Privado", 20, "#f2b8d8"),
+  P("Rodrigo Suárez", "MIDES", 0, "#d8c8ff"),
+  P("Facundo Silva", "MIDES", 0, "#a8e0e0"),
+  P("Thiago Morales", "MIDES", 0, "#ffe08a"),
+  P("Nahuel Correa", "MIDES", 0, "#c8d8a8")
+];
+// Lo que ya pasó en el mes (inventado) para que el resumen tenga números
+gente.forEach((g, i) => { g.dadasMes = 22 + (i % 3); if (g.t === "Privado") { g.trajo = [30, 0, 15, 31][i]; g.inicio = g.saldo + g.dadasMes - g.trajo; } });
+let vista = "hoy", stock = 18, compradas = 40;
+const $ = s => document.querySelector(s);
+const ini = n => n.split(" ").map(w => w[0]).join("").slice(0, 2);
+const toast = t => { const e = $("#toast"); e.textContent = t; e.classList.add("on"); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove("on"), 2200); };
+const chipSaldo = g => g.saldo < 0 ? `<span class="saldo s-debe">Debe ${-g.saldo}</span>` : g.saldo <= 5 ? `<span class="saldo s-poco">Quedan ${g.saldo}</span>` : `<span class="saldo s-ok">Quedan ${g.saldo}</span>`;
+const tag = g => g.t === "MIDES" ? '<span class="tag m">MIDES</span>' : '<span class="tag p">Privado</span>';
+
+function hoy() {
+  const dadas = gente.filter(g => g.dado).length;
+  const mides = gente.filter(g => g.t === "MIDES"), priv = gente.filter(g => g.t === "Privado");
+  const fila = g => `<div class="fila"><div class="av" style="background:${g.c}">${ini(g.n)}</div>
+    <div class="nom"><b>${g.n} ${tag(g)}</b><small>${g.t === "Privado" ? chipSaldo(g) : "La paga Alas"}</small></div>
+    ${g.dado ? `<button class="btn dado chico" data-d="${g.n}">✔ Dada</button>` : `<button class="btn pri" data-d="${g.n}">Le di</button>`}</div>`;
+  return `<div class="kpis"><div class="kpi"><b>${dadas} / ${gente.length}</b><span>cajas dadas hoy</span></div>
+    <div class="kpi"><b>${stock}</b><span>cajas de Alas (para MIDES)</span></div></div>
+    <div class="card"><h3>☀️ Desayuno de hoy</h3><p class="ayuda">Tocá «Le di» cuando le das la caja. Si no tocás, queda como que no se le dio.</p>
+      <div class="sec">Privados · la trae la familia</div>${priv.map(fila).join("")}
+      <div class="sec">MIDES · la paga Alas</div>${mides.map(fila).join("")}</div>`;
+}
+function familias() {
+  const priv = gente.filter(g => g.t === "Privado").sort((a, b) => a.saldo - b.saldo);
+  return `<div class="nota">Cuando una familia trae cigarros, tocá <b>＋ Trajo</b> y poné cuántas cajas. El saldo <b>no se reinicia</b> cada mes: lo que sobra pasa al mes siguiente. Si se le dieron más de las que trajo, queda <b>Debe</b>.</div>
+    <div class="card"><h3>👪 Privados</h3>${priv.map(g => `<div class="fila"><div class="av" style="background:${g.c}">${ini(g.n)}</div>
+      <div class="nom"><b>${g.n}</b><small>${chipSaldo(g)} · este mes trajo ${g.trajo}</small></div>
+      <button class="btn chico pri" data-t="${g.n}">＋ Trajo</button></div>`).join("")}</div>
+    <div class="card"><h3>🏠 Cajas de Alas (para MIDES)</h3>
+      <p class="ayuda">Opcional: si anotan cuando Alas compra, la app avisa cuando quedan pocas.</p>
+      <div class="fila"><div class="nom"><b>Quedan ${stock} cajas</b><small>Este mes compraron ${compradas}</small></div>
+      <button class="btn chico" data-c="1">＋ Compramos</button></div></div>`;
+}
+function mes() {
+  const priv = gente.filter(g => g.t === "Privado"), mides = gente.filter(g => g.t === "MIDES");
+  const tm = mides.reduce((a, g) => a + g.dadasMes + (g.dado ? 1 : 0), 0);
+  const d = g => g.dadasMes + (g.dado ? 1 : 0);
+  return `<div class="card"><h3>📊 Diciembre 2026</h3><p class="ayuda">Del 1 al 31. Se puede compartir por WhatsApp o imprimir en PDF con el logo.</p>
+    <div class="sec">Privados</div>
+    <table><thead><tr><th>Interno</th><th>Tenía</th><th>Trajo</th><th>Dadas</th><th>Saldo</th></tr></thead>
+    <tbody>${priv.map(g => `<tr><td>${g.n.split(" ")[0]} ${g.n.split(" ")[1][0]}.</td><td>${g.inicio}</td><td>${g.trajo}</td><td>${d(g)}</td><td>${g.saldo < 0 ? `<span class="saldo s-debe">Debe ${-g.saldo}</span>` : g.saldo}</td></tr>`).join("")}</tbody></table>
+    <div class="sec">MIDES · las paga Alas</div>
+    <table><thead><tr><th>Interno</th><th>Dadas</th></tr></thead>
+    <tbody>${mides.map(g => `<tr><td>${g.n}</td><td>${d(g)}</td></tr>`).join("")}</tbody>
+    <tfoot><tr><td>Total que pagó Alas</td><td>${tm} cajas</td></tr></tfoot></table>
+    <div style="display:flex;gap:8px;margin-top:14px"><button class="btn pri" style="flex:1" data-x="pdf">📄 PDF</button><button class="btn" style="flex:1" data-x="wa">📤 Compartir</button></div></div>`;
+}
+function quien() {
+  return `<div class="nota">Quién fuma se marca una sola vez. Los que no fuman no aparecen en la lista del desayuno.</div>
+  <div class="card"><h3>🚬 ¿Quién fuma?</h3>${gente.concat([P("Martín Acosta","Privado",0,"#ddd"),P("Lucas Fernández","MIDES",0,"#ddd")]).map((g, i) => `<div class="fila">
+    <div class="av" style="background:${g.c}">${ini(g.n)}</div><div class="nom"><b>${g.n} ${tag(g)}</b></div>
+    <label style="display:flex;align-items:center;gap:6px;font-weight:600"><input type="checkbox" ${i < 8 ? "checked" : ""} style="width:22px;height:22px"> Fuma</label></div>`).join("")}</div>`;
+}
+function pintar() {
+  $("#app").innerHTML = `<div class="chips">${[["hoy","☀️ Hoy"],["fam","👪 Familias"],["mes","📊 Mes"],["quien","🚬 Quién fuma"]].map(([k,n]) => `<button class="chip${vista===k?" on":""}" data-v="${k}">${n}</button>`).join("")}</div>` +
+    ({ hoy, fam: familias, mes, quien })[vista]();
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.v) { vista = b.dataset.v; pintar(); return; }
+  if (b.dataset.d) { const g = gente.find(x => x.n === b.dataset.d); g.dado = !g.dado;
+    if (g.t === "Privado") g.saldo += g.dado ? -1 : 1; else stock += g.dado ? -1 : 1;
+    pintar(); toast(g.dado ? "Caja dada a " + g.n.split(" ")[0] + " · Deshacer" : "Deshecho"); return; }
+  if (b.dataset.t || b.dataset.c) { const g = gente.find(x => x.n === b.dataset.t); let n = g ? 30 : 20;
+    const dl = $("#dlg"); dl.innerHTML = `<h3>${g ? "＋ Trajo la familia de " + g.n.split(" ")[0] : "＋ Alas compró cajas"}</h3>
+      <div class="num"><button class="btn" id="m">−</button><b id="v">${n}</b><button class="btn" id="p">＋</button></div>
+      <p class="ayuda" style="text-align:center">cajas · fecha: hoy</p>
+      <button class="btn pri" style="width:100%" id="ok">Guardar</button>`;
+    dl.showModal(); const v = dl.querySelector("#v");
+    dl.querySelector("#m").onclick = () => { n = Math.max(1, n - 1); v.textContent = n; };
+    dl.querySelector("#p").onclick = () => { n++; v.textContent = n; };
+    dl.querySelector("#ok").onclick = () => { if (g) { g.saldo += n; g.trajo += n; } else { stock += n; compradas += n; } dl.close(); pintar(); toast("Guardado: " + n + " cajas"); };
+    return; }
+  if (b.dataset.x) toast(b.dataset.x === "pdf" ? "Acá se arma el PDF con el logo para imprimir" : "Acá se abre WhatsApp con el resumen del mes");
+});
+$("#dlg").addEventListener("click", e => { if (e.target.id === "dlg") e.target.close(); });
+pintar();
+</script>
+</body>
+</html>
