@@ -540,13 +540,14 @@ function renderFicha(){
       <div class="acciones">
         ${D._interno?"":`<div class="tipoSel" role="group" aria-label="Tipo de ingreso"><span>Ingresa como:</span>${["Privado","MIDES"].map(t=>`<button type="button" class="tp${D.tipoIng===t?" on":""}" data-t="${t}" aria-pressed="${D.tipoIng===t}">${t}</button>`).join("")}</div>`}
         <button class="guardar" id="bGuardar">${D._guardada?"💾 Guardar cambios":"💾 Guardar ficha"}</button>
-        <button class="pdf" id="bPdf">Descargar PDF para imprimir</button>
+        <button class="pdf" id="bPdf">📄 PDF para imprimir (ficha + reglamento)</button>
         <button id="bEditar">Volver a las preguntas</button>
       </div>
       <div class="msg" id="msg"></div>
     </div>
     <div id="hojas"></div>`;
   dibujarPaginas($("#hojas"));
+  cargarReglamento().catch(()=>{});
   $("#bPdf").addEventListener("click", descargarPDF);
   $("#bGuardar").addEventListener("click", e=>guardarFicha(e.currentTarget));
   document.querySelectorAll(".tipoSel .tp").forEach(b=>b.addEventListener("click",()=>{ D.tipoIng=b.dataset.t; guardar();
@@ -557,7 +558,17 @@ function renderFicha(){
 function aviso(t){ const m=$("#msg"); if(!m) return; m.textContent=t; m.classList.add("show"); }
 
 /* ---------- PDF ---------- */
-function armarPDF(){
+/* Reglamento (Normas de convivencia): 3 hojas que salen después de la ficha, para que el residente lo lea y firme. No se guarda en la ficha. */
+const REGLAMENTO=["reglamento_1.jpg","reglamento_2.jpg","reglamento_3.jpg"];
+let regDatos=null;
+function cargarReglamento(){
+  if(regDatos) return regDatos;
+  regDatos=Promise.all(REGLAMENTO.map(f=>fetch(f+"?v=1").then(r=>{ if(!r.ok) throw new Error(f); return r.blob(); })
+    .then(b=>new Promise((ok,mal)=>{ const fr=new FileReader(); fr.onload=()=>ok(fr.result); fr.onerror=mal; fr.readAsDataURL(b); }))))
+    .catch(e=>{ regDatos=null; throw e; });
+  return regDatos;
+}
+function armarPDF(reg){
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({unit:"pt", format:[PW,PH]});
   doc.setFont("times","bold");
@@ -573,13 +584,15 @@ function armarPDF(){
         doc.line(o.cx-d,o.cy-d,o.cx+d,o.cy+d); doc.line(o.cx+d,o.cy-d,o.cx-d,o.cy+d); }
     });
   }
+  (reg||[]).forEach(img=>{ doc.addPage([PW,PH]); doc.addImage(img,"JPEG",0,0,PW,PH); });
   return doc;
 }
 
 async function descargarPDF(){
   if(!window.jspdf){ aviso("No se pudo cargar el generador de PDF. Revisá la conexión y recargá la página."); return; }
-  let doc;
-  try{ doc = armarPDF(); }catch(e){ aviso("Hubo un error armando el PDF: "+e.message); return; }
+  let doc, reg=[];
+  try{ reg = await cargarReglamento(); }catch(e){ aviso("No se pudo cargar el reglamento. Revisá la conexión y probá de nuevo."); return; }
+  try{ doc = armarPDF(reg); }catch(e){ aviso("Hubo un error armando el PDF: "+e.message); return; }
   const nombre = (val("nombre")||"residente").replace(/[^\wÁÉÍÓÚáéíóúÑñ ]+/g,"").trim().replace(/\s+/g,"_");
   const archivo = "Ficha_ingreso_"+nombre+".pdf";
   let dl = null;

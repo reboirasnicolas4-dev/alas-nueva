@@ -1,5 +1,8 @@
 css/app.css
 ficha/index.html
+ficha/reglamento_1.jpg
+ficha/reglamento_2.jpg
+ficha/reglamento_3.jpg
 img/apple-touch-icon.png
 img/apple-touch-v2.png
 img/favicon-32.png
