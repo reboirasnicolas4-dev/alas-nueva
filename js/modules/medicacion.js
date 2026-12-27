@@ -1,6 +1,6 @@
 import { h, toast, hoja, avatar, campo, nombreCorto, TOMAS, fechaLarga, buscador } from "../ui.js";
 import * as store from "../data/store.js";
-import { tomanMedicacion, recetasPorVencer, txtVence } from "../data/estado.js";
+import { tomanMedicacion, recetasPorVencer, txtVence, activos, calc } from "../data/estado.js";
 import { ficha } from "./internos.js";
 import { hacerPDF, encabezado, ajustar, cortar } from "../pdf.js";
 import { calcular, hoy0, iso, parse, tomaPorHora, porIngreso, addD, fd } from "../logic/fechas.js";
@@ -32,7 +32,27 @@ export function vistaMedicacion(cont) {
         h("div", null, h("b", null, nombreCorto(i.nombre)), h("div", { class: "small" }, r.med + " · " + txtVence(d))))))) ) : null; })(),
     h("label", { class: "row small mut", style: { margin: "0 0 8px" } }, h("input", { type: "checkbox", checked: verHechos, onchange: e => { verHechos = e.target.checked; cont.replaceChildren(); vistaMedicacion(cont); } }), "Mostrar los ya marcados"),
     q.length ? buscador(cont, busca) : null,
-    q.length ? h("div", { class: "lista" }, q.filter(i => verHechos || !marcaDe(f, toma, i.id)).map(i => fila(i))) : h("div", { class: "vacio" }, "Nadie toma medicación en el " + toma + "."));
+    q.length ? h("div", { class: "lista" }, q.filter(i => verHechos || !marcaDe(f, toma, i.id)).map(i => fila(i))) : h("div", { class: "vacio" }, "Nadie toma medicación en el " + toma + "."),
+    paraLlevar());
+
+  /* Medicación para llevar a la salida (como en la app actual): se marca cuando se le da la medicación de los días que va a estar afuera */
+  function paraLlevar() {
+    const lis = salidasConMedicacion(hoy);
+    if (!lis.length) return null;
+    return h("div", { class: "card", style: { marginTop: "16px" } }, h("h3", null, "🎒 De salida · medicación para llevar"),
+      h("p", { class: "small mut", style: { marginTop: 0 } }, "Los que están de salida o salen en los próximos 2 días. Tocá cuando le das la medicación para los días que va a estar afuera."),
+      h("ul", { class: "lim" }, lis.map(({ i, e, m, cuando }) => h("li", { class: "con-botones" }, avatar(i),
+        h("div", { style: { flex: 1 } }, h("b", null, nombreCorto(i.nombre)), h("div", { class: "small mut" }, cuando),
+          m ? h("div", { class: "small ok" }, "✓ Se la llevó · " + fd(parse(m.fecha)).slice(0, 5) + (m.usuario ? " · " + m.usuario : "")) : null),
+        admin ? (m ? (m.fecha === f ? h("button", { class: "btn chico", onclick: () => store.borrar("entregas", m.id, { accion: "Deshizo medicación para llevar", detalle: i.nombre, internoId: i.id }) }, "Deshacer") : null)
+          : h("button", { class: "btn pri chico", onclick: () => darParaLlevar(i, e) }, "Le di la medicación para llevar")) : null))));
+  }
+  function darParaLlevar(i, e) {
+    const meds = TOMAS.map(([k, n]) => String(i.meds?.[k] || "").trim() ? n + ": " + String(i.meds[k]).trim() : "").filter(Boolean).join(" · ");
+    const reg = store.guardar("entregas", { id: "llevar|" + iso(e.d) + "|" + i.id, fecha: f, toma: "salida", salida: iso(e.d), internoId: i.id, nombre: i.nombre, estado: "llevar", motivo: "", medicacion: meds,
+      usuario: store.usuario().nombre, hora: new Date().toTimeString().slice(0, 5) }, { accion: "Medicación para llevar", detalle: i.nombre + " · salida del " + fd(e.d).slice(0, 5), internoId: i.id });
+    toast("🎒 Medicación para llevar: " + nombreCorto(i.nombre), () => store.borrar("entregas", reg.id));
+  }
 
   function fila(i) {
     const m = marcaDe(f, toma, i.id);
@@ -66,11 +86,11 @@ export function vistaMedicacion(cont) {
 function historial30() {
   const hoy = hoy0(), desde = iso(addD(hoy, -30));
   const es = store.lista("entregas").filter(e => e.fecha >= desde).sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora));
-  const no = es.filter(e => e.estado !== "dada");
+  const no = es.filter(e => e.estado === "no");
   hoja("Entregas de los últimos 30 días", h("div", null,
     h("p", null, h("b", null, es.length), " marcas · ", h("b", { class: no.length ? "bad" : "" }, no.length), " veces no la tomaron."),
     h("ul", { class: "lim" }, es.slice(0, 300).map(e => h("li", null, h("span", { class: "small mut num" }, fd(parse(e.fecha)) + " " + e.hora),
-      h("span", null, e.toma + " · " + e.nombre), h("span", { class: "spacer" }), h("span", { class: e.estado === "dada" ? "ok" : "bad" }, e.estado === "dada" ? "Dada" : "No: " + (e.motivo || "sin motivo")))))));
+      h("span", null, e.toma + " · " + e.nombre), h("span", { class: "spacer" }), h("span", { class: e.estado === "no" ? "bad" : "ok" }, e.estado === "dada" ? "Dada" : e.estado === "llevar" ? "🎒 Para llevar" : "No: " + (e.motivo || "sin motivo")))))));
 }
 
 /* Lista de medicación del día en PDF de una hoja (para imprimir o mandar por WhatsApp) */
@@ -88,4 +108,18 @@ async function listaDelDia(fecha) {
       y += fila;
     });
   });
+}
+
+/** De salida (o salen en 0 a 2 días) y toman alguna medicación: con su salida y si ya se llevó la medicación */
+export function salidasConMedicacion(hoy = hoy0()) {
+  const out = [];
+  activos().filter(i => TOMAS.some(([k]) => String(i.meds?.[k] || "").trim())).forEach(i => {
+    const c = calc(i), e = c.afuera || c.pendSal || c.evs.find(z => z.d >= hoy && (z.d - hoy) / 864e5 <= 2);
+    if (!e) return;
+    const desde = iso(addD(e.d, -2)), hasta = iso(e.v);
+    const m = store.lista("entregas").filter(x => x.internoId === i.id && (x.toma === "salida" || x.toma === "Salida") && (x.salida ? x.salida === iso(e.d) : x.fecha >= desde && x.fecha <= hasta)).pop();
+    const dd = Math.round((e.d - hoy) / 864e5);
+    out.push({ i, e, m, cuando: c.afuera === e ? "De salida · vuelve el " + fd(e.v).slice(0, 5) : dd <= 0 ? "Sale hoy" : dd === 1 ? "Sale mañana" : "Sale el " + fd(e.d).slice(0, 5) });
+  });
+  return out.sort((a, b) => a.e.d - b.e.d);
 }
