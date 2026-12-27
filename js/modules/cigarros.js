@@ -8,7 +8,7 @@
      cigarros   { id:"c|fecha|internoId", fecha, internoId, nombre, tipo, por }   → una caja dada
      cigarrosMov{ id, fecha, tipo:"trajo"|"compra"|"ajuste", internoId?, nombre?, cajas, nota, por }
    ========================================================================== */
-import { h, toast, hoja, campo, nombreCorto, avatar } from "../ui.js";
+import { h, toast, hoja, campo, nombreCorto, avatar, buscador } from "../ui.js";
 import * as store from "../data/store.js";
 import { hoy0, iso, fd, parse, porIngreso } from "../logic/fechas.js";
 import { activos, calc } from "../data/estado.js";
@@ -68,6 +68,7 @@ function anotarCajas(i, tipo, listo) {
 
 /* ---------- Pantalla ---------- */
 let pest = "hoy";
+const busq = { q: "" };   // lo que se escribió en el buscador del desayuno
 export function vistaCigarros(cont) {
   const admin = store.puede("editar"), redibujar = () => { cont.replaceChildren(); vistaCigarros(cont); };
   const chips = h("div", { class: "chips" }, [["hoy", "☀️ Hoy"], ["fam", "👪 Familias"], ["mes", "📊 Mes"], ["quien", "🚬 Quién fuma"]].map(([k, n]) =>
@@ -83,15 +84,22 @@ function hoy(cont, admin, redibujar) {
     return h("li", { class: "con-botones" }, avatar(i),
       h("div", { style: { flex: 1 } }, h("b", null, nombreCorto(i.nombre)), " ", h("span", { class: "tag" + (esMides(i) ? " mides" : " priv") }, esMides(i) ? "MIDES" : "Privado"),
         h("div", { class: "small" }, c.afuera ? h("span", { class: "mut" }, "De salida · no se le da") : esMides(i) ? h("span", { class: "mut" }, "La paga Alas") : chipSaldo(s))),
-      admin && !c.afuera ? h("button", { class: "btn" + (dado ? "" : " pri"), style: dado ? { color: "var(--ok)", borderColor: "var(--ok)", background: "transparent" } : null, onclick: () => darCaja(i) }, dado ? "✔ Dada" : "Le di") : null); };
-  const priv = fs.filter(i => !esMides(i)), mid = fs.filter(esMides);
+      admin && !c.afuera ? h("button", { class: "btn" + (dado ? "" : " pri"), style: dado ? { color: "var(--ok)", borderColor: "var(--ok)", background: "transparent" } : null, onclick: () => { if (!dadaHoy(i)) busq.q = ""; darCaja(i); } }, dado ? "✔ Dada" : "Le di") : null); };
+  // No vienen en fila: arriba los que faltan, abajo los que ya recibieron; buscador para encontrarlos rápido
+  const porNombre = (a, b) => a.nombre.localeCompare(b.nombre, "es");
+  const faltan = fs.filter(i => !calc(i).afuera && !dadaHoy(i)).sort(porNombre), ya = fs.filter(i => dadaHoy(i)).sort(porNombre), fuera = fs.filter(i => calc(i).afuera && !dadaHoy(i)).sort(porNombre);
+  const filaB = i => { const li = fila(i); li.dataset.nom = i.nombre; return li; };
+  const grupo = (titulo, l) => l.length ? h("div", { "data-grupo": "1" }, h("div", { class: "small mut", style: { fontWeight: 700, margin: "12px 0 4px" } }, titulo + " (" + l.length + ")"), h("ul", { class: "lim" }, l.map(filaB))) : null;
+  const caja = h("div", { class: "card" }, h("h3", null, "☀️ Desayuno de hoy"),
+    h("p", { class: "small mut", style: { marginTop: 0 } }, "Buscá al que viene y tocá «Le di». Si no tocás, queda como que no se le dio."));
+  caja.append(buscador(caja, busq, "¿Quién viene? Escribí el nombre…"),
+    grupo("FALTAN", faltan), grupo("YA RECIBIERON", ya), grupo("DE SALIDA", fuera),
+    !faltan.length && fs.length ? h("p", { class: "ok", style: { fontWeight: 700 } }, "✔ Ya recibieron todos.") : null);
   cont.append(
     h("div", { class: "kpis" }, h("div", { class: "kpi" }, h("b", null, dadas + " / " + total), h("span", null, "cajas dadas hoy")),
       h("div", { class: "kpi" }, h("b", null, st == null ? "—" : st), h("span", null, st == null ? "cajas de Alas (sin anotar)" : "cajas de Alas para MIDES"))),
     st != null && st <= 5 ? h("div", { class: "banner" }, "⚠ Quedan " + st + " cajas de Alas para los MIDES: hay que comprar.") : null,
-    h("div", { class: "card" }, h("h3", null, "☀️ Desayuno de hoy"), h("p", { class: "small mut", style: { marginTop: 0 } }, "Tocá «Le di» cuando le das la caja. Si no tocás, queda como que no se le dio."),
-      priv.length ? h("div", null, h("div", { class: "small mut", style: { fontWeight: 700, margin: "10px 0 4px" } }, "PRIVADOS · LA TRAE LA FAMILIA"), h("ul", { class: "lim" }, priv.map(fila))) : null,
-      mid.length ? h("div", null, h("div", { class: "small mut", style: { fontWeight: 700, margin: "10px 0 4px" } }, "MIDES · LA PAGA ALAS"), h("ul", { class: "lim" }, mid.map(fila))) : null));
+    caja);
 }
 
 function fam(cont, admin, redibujar) {
