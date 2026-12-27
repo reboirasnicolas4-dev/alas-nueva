@@ -62,6 +62,9 @@ function escribir_(col, docs) {
 }
 
 /* ---------- Copia de prueba ---------- */
+/* Campos que carga solo la app nueva: una copia desde la app actual no los borra */
+const CONSERVAR_ = ["recetas", "limpioDesde", "sigueMotivo", "mesesTrat"];
+let PREVIOS_ = null;   // copiaLimpia guarda acá los internos antes de vaciar
 function copiarDatosDePrueba() {
   const res = {}, porCed = {}, porNom = {};
   const indice = o => { if (ced_(o.cedula)) porCed[ced_(o.cedula)] = o; porNom[nom_(o.nombre)] = o; };
@@ -85,6 +88,11 @@ function copiarDatosDePrueba() {
     if (!o || o.estado !== "egresado") { o = { id: "d" + (i + 1), nombre: txt_(f.nombre), cedula: txt_(f.cedula), ingreso: fecha_(f.fecha), tipo: "Privado", meds: {}, estado: "egresado", foto: "", egreso: { fecha: fecha_(f.fecha), motivo: "Terminó tratamiento", nota: "" } }; egresados.push(o); indice(o); }
     o.destallo = { desde: fecha_(f.fecha), nota: txt_(f.nota), hasta: fecha_(f.terminoel), motivo: txt_(f.motivodesalida), notaSalida: txt_(f.notadesalida) };
   });
+  // Lo que solo existe en la app nueva (recetas, «Limpio desde», «Por qué sigue», duración) se conserva
+  const previos = PREVIOS_ || leer_("internos"), porId = {}, porCedP = {};
+  previos.forEach(p => { porId[p.id] = p; if (ced_(p.cedula)) porCedP[ced_(p.cedula)] = p; });
+  internos.concat(egresados).forEach(o => { const p = porId[o.id] || porCedP[ced_(o.cedula)]; if (!p) return;
+    CONSERVAR_.forEach(k => { if (p[k] !== undefined && p[k] !== "" && (o[k] === undefined || o[k] === "")) o[k] = p[k]; }); });
   res.internos = escribir_("internos", internos.concat(egresados));
 
   // Medicación entregada
@@ -162,6 +170,7 @@ function vaciar_(col) {
 }
 function copiaLimpia() {
   copiaSemanal();                                   // 1) respaldo de la base nueva en Drive («Copias Alas v2»)
+  PREVIOS_ = leer_("internos");                     // lo que solo tiene la app nueva, para no perderlo
   const antes = {}; COLS_COPIA.forEach(c => antes[c] = vaciar_(c));   // 2) vacía solo los datos
   const res = copiarDatosDePrueba();                // 3) copia todo de la app actual (solo lectura)
   let fotos = 0; try { fotos = copiarFotos(); } catch (e) { Logger.log("fotos: " + e); }
