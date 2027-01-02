@@ -56,7 +56,11 @@ export const sigueEnTratamiento = id => { const i = store.buscar("internos", id)
 export const diaCobro = (i, y, mm) => new Date(y, mm - 1, Math.min(parse(i.ingreso).getDate(), new Date(y, mm, 0).getDate()));
 /** Estaba haciendo el tratamiento ese día: ya había entrado y no cumplió el tiempo.
  *  Si sigue activo después de cumplir el tiempo (todavía no le dieron el alta), sigue en la casa y sigue pagando. */
-export const enTratamientoEl = (i, dia) => parse(i.ingreso) <= dia && (i.estado === "activo" || dia < finTrat(i, store.ajustes()));
+export const enTratamientoEl = (i, dia) => {
+  if (!(parse(i.ingreso) <= dia)) return false;
+  if (i.estado !== "activo" && i.egreso && i.egreso.fecha) return dia < parse(i.egreso.fecha);   // ya egresó: hasta el día del egreso (los del Destallo pagan como Destallo)
+  return i.estado === "activo" || dia < finTrat(i, store.ajustes());
+};
 /** Quiénes pagan (o cumplen fecha MIDES) en el mes "aaaa-mm".
  *  Los que ya se fueron solo aparecen si quedó anotado que pagaron ese mes (como constancia). */
 /** Está en el Destallo en algún momento del mes y le toca pagar (privados): empezó antes de que termine el mes
